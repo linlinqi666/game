@@ -19,7 +19,6 @@
     height: 100dvh;
     overflow: hidden;
     font-family: 'Segoe UI', 'PingFang SC', sans-serif;
-    touch-action: manipulation;
     overscroll-behavior: contain;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
@@ -39,6 +38,7 @@
     border-radius: 0;
     max-width: 100vw;
     max-height: 100vh;
+    touch-action: none;
   }
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration: 0.01ms !important; }
@@ -376,21 +376,21 @@ function renderStartScreen() {
 
 // ---- 拖拽输入 (鼠标 + 触控统一) ----
 let isDragging = false;
-let dragOffsetX = 0;
+let prevTouchX = 0;
 
 canvas.addEventListener('pointerdown', (e) => {
   const pos = canvasToGame(e.clientX, e.clientY);
-  // 代谢超频按钮检测
+  // 代谢超频按钮检测（优先）
   if (gameState === 'playing' &&
       pos.x >= W - 55 && pos.x <= W - 15 &&
       pos.y >= H - 45 && pos.y <= H - 5) {
     triggerFermentation();
     return;
   }
-  if (gameState === 'playing' && Math.abs(pos.x - (player.x + player.w / 2)) < 60 &&
-      Math.abs(pos.y - (player.y + player.h / 2)) < 60) {
+  // 下半屏任意位置 → 启动拖拽
+  if (gameState === 'playing' && pos.y > H / 2) {
     isDragging = true;
-    dragOffsetX = player.x + player.w / 2 - pos.x;
+    prevTouchX = pos.x;
     canvas.setPointerCapture(e.pointerId);
   } else {
     mouseX = pos.x;
@@ -402,9 +402,11 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const pos = canvasToGame(e.clientX, e.clientY);
   if (isDragging) {
-    let newX = pos.x + dragOffsetX - player.w / 2;
+    let deltaX = pos.x - prevTouchX;
+    let newX = player.x + deltaX;
     newX = Math.max(0, Math.min(W - player.w, newX));
     player.x = newX;
+    prevTouchX = pos.x;
   } else {
     mouseX = pos.x;
     mouseY = pos.y;
@@ -412,6 +414,13 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 canvas.addEventListener('pointerup', (e) => {
+  if (isDragging) {
+    isDragging = false;
+    canvas.releasePointerCapture(e.pointerId);
+  }
+});
+
+canvas.addEventListener('pointercancel', (e) => {
   if (isDragging) {
     isDragging = false;
     canvas.releasePointerCapture(e.pointerId);
@@ -512,10 +521,17 @@ function drawPlayer() {
   const cy = player.y + player.h / 2;
 
   // 外发光
-  ctx.shadowColor = fermentTimer > 0 ? '#ff9800' : '#00e5ff';
-  ctx.shadowBlur = fermentTimer > 0
-    ? (18 + Math.sin(Date.now() / 100) * 6)
-    : (20 + Math.sin(Date.now() / 500) * 5);
+  if (fermentTimer > 0) {
+    ctx.shadowColor = '#ff9800';
+    ctx.shadowBlur = 18 + Math.sin(Date.now() / 100) * 6;
+  } else if (isDragging) {
+    // iGEM Layout Strategy: Visual feedback for drag — subtle white pulse confirms touch capture
+    ctx.shadowColor = '#ffffff';
+    ctx.shadowBlur = 12 + Math.sin(Date.now() / 200) * 4;
+  } else {
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur = 20 + Math.sin(Date.now() / 500) * 5;
+  }
 
   // 主体 — 酵母细胞椭圆
   ctx.fillStyle = '#00e5ff';
@@ -1755,106 +1771,110 @@ function drawStatusBar() {
   ctx.textAlign = 'left';
   ctx.fillText(viralLoad.toFixed(1) + '%', vlBarX + vlBarW + 10, vlBarY + 11);
 
-  // 道具状态图标
-  let ix = W - 30;
+  // 道具状态图标 — 右侧纵向排列
+  // iGEM Layout Strategy: Vertical right-edge column avoids overlap with fermentation button and keeps mobile HUD clean
   const iconSize = 28;
+  const iconGap = 36;       // 28px icon + 8px margin
+  const iconX = W - 36;     // 右边缘，留 8px margin
+  let iconY = 50;           // 顶部起始，逐个向下排列
+
   if (freezeTimer > 0) {
     ctx.fillStyle = '#80deea';
     ctx.beginPath();
-    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.roundRect(iconX - iconSize, iconY, iconSize, iconSize, 6);
     ctx.fill();
     ctx.fillStyle = '#01060f';
     ctx.font = 'bold 14px "Segoe UI", "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('低', ix - iconSize/2, barY + 22);
+    ctx.fillText('低', iconX - iconSize / 2, iconY + 14);
     ctx.fillStyle = '#80deea';
     ctx.font = '9px "Segoe UI", "PingFang SC", sans-serif';
-    ctx.fillText(Math.ceil(freezeTimer / 60) + 's', ix - iconSize/2, barY + 36);
-    ix -= iconSize + 8;
+    ctx.fillText(Math.ceil(freezeTimer / 60) + 's', iconX - iconSize / 2, iconY + 28);
+    iconY += iconGap;
   }
   if (player.invincible) {
     ctx.fillStyle = '#2196f3';
     ctx.beginPath();
-    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.roundRect(iconX - iconSize, iconY, iconSize, iconSize, 6);
     ctx.fill();
     ctx.fillStyle = '#01060f';
     ctx.font = 'bold 14px "Segoe UI", "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('细', ix - iconSize/2, barY + 22);
-    ix -= iconSize + 8;
+    ctx.fillText('细', iconX - iconSize / 2, iconY + 14);
+    iconY += iconGap;
   }
   if (damageCount > 0) {
     ctx.fillStyle = '#f44336';
     ctx.beginPath();
-    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.roundRect(iconX - iconSize, iconY, iconSize, iconSize, 6);
     ctx.fill();
     ctx.fillStyle = '#01060f';
     ctx.font = 'bold 12px "Segoe UI", "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('亲', ix - iconSize/2, barY + 20);
+    ctx.fillText('亲', iconX - iconSize / 2, iconY + 12);
     ctx.fillStyle = '#fff';
     ctx.font = '9px "Segoe UI", "PingFang SC", sans-serif';
-    ctx.fillText('x' + damageCount, ix - iconSize/2, barY + 34);
-    ix -= iconSize + 8;
+    ctx.fillText('x' + damageCount, iconX - iconSize / 2, iconY + 26);
+    iconY += iconGap;
   }
   if (multiCount > 0) {
     ctx.fillStyle = '#ce93d8';
     ctx.beginPath();
-    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.roundRect(iconX - iconSize, iconY, iconSize, iconSize, 6);
     ctx.fill();
     ctx.fillStyle = '#01060f';
     ctx.font = 'bold 12px "Segoe UI", "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('多', ix - iconSize/2, barY + 20);
+    ctx.fillText('多', iconX - iconSize / 2, iconY + 12);
     ctx.fillStyle = '#fff';
     ctx.font = '9px "Segoe UI", "PingFang SC", sans-serif';
-    ctx.fillText('x' + multiCount, ix - iconSize/2, barY + 34);
-    ix -= iconSize + 8;
+    ctx.fillText('x' + multiCount, iconX - iconSize / 2, iconY + 26);
+    iconY += iconGap;
   }
   if (rapidCount > 0) {
     ctx.fillStyle = '#ffeb3b';
     ctx.beginPath();
-    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.roundRect(iconX - iconSize, iconY, iconSize, iconSize, 6);
     ctx.fill();
     ctx.fillStyle = '#01060f';
     ctx.font = 'bold 12px "Segoe UI", "PingFang SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('信', ix - iconSize/2, barY + 20);
+    ctx.fillText('信', iconX - iconSize / 2, iconY + 12);
     ctx.fillStyle = '#fff';
     ctx.font = '9px "Segoe UI", "PingFang SC", sans-serif';
-    ctx.fillText('x' + rapidCount, ix - iconSize/2, barY + 34);
-    ix -= iconSize + 8;
+    ctx.fillText('x' + rapidCount, iconX - iconSize / 2, iconY + 26);
+    iconY += iconGap;
   }
-  // iGEM Layout Strategy: New cooperative powerup icons for GPCR signal amplification and STE2 chain infection
+  // iGEM Layout Strategy: Cooperative powerup icons — GPCR signal amplification and STE2 chain infection
   if (clusterTimer > 0) {
     ctx.fillStyle = '#7c4dff';
     ctx.shadowColor = '#7c4dff';
     ctx.shadowBlur = 8;
-    drawHexagon(ix - iconSize/2, barY + 22, 12);
+    drawHexagon(iconX - iconSize / 2, iconY + iconSize / 2, 12);
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#01060f';
     ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('放', ix - iconSize/2, barY + 26);
+    ctx.fillText('放', iconX - iconSize / 2, iconY + iconSize / 2 + 4);
     ctx.fillStyle = '#fff';
     ctx.font = '9px "Microsoft YaHei", sans-serif';
-    ctx.fillText(Math.ceil(clusterTimer / 60) + 's', ix - iconSize/2, barY + 38);
-    ix -= iconSize + 8;
+    ctx.fillText(Math.ceil(clusterTimer / 60) + 's', iconX - iconSize / 2, iconY + iconSize - 2);
+    iconY += iconGap;
   }
   if (chainCount > 0) {
     ctx.fillStyle = '#ffab00';
     ctx.shadowColor = '#ffab00';
     ctx.shadowBlur = 8;
-    drawHexagon(ix - iconSize/2, barY + 22, 12);
+    drawHexagon(iconX - iconSize / 2, iconY + iconSize / 2, 12);
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#01060f';
     ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('传', ix - iconSize/2, barY + 26);
+    ctx.fillText('传', iconX - iconSize / 2, iconY + iconSize / 2 + 4);
     ctx.fillStyle = '#fff';
     ctx.font = '9px "Microsoft YaHei", sans-serif';
-    ctx.fillText('x' + chainCount, ix - iconSize/2, barY + 38);
-    ix -= iconSize + 8;
+    ctx.fillText('x' + chainCount, iconX - iconSize / 2, iconY + iconSize - 2);
+    iconY += iconGap;
   }
   // 代谢超频按钮
   const fermentBtnX = W - 55;
