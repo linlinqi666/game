@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>酵母卫士 - 守护防线</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: #01060f;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: 'Segoe UI', 'PingFang SC', sans-serif;
+    touch-action: manipulation;
+    overscroll-behavior: contain;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #game-wrapper {
+    position: relative;
+    width: 100vw;
+    width: 100dvw;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  canvas {
+    display: block;
+    image-rendering: auto;
+    border-radius: 0;
+    max-width: 100vw;
+    max-height: 100vh;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01ms !important; }
+  }
+  /* 强制横屏提示覆盖层 */
+  #rotate-hint {
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; width: 100dvw;
+    height: 100vh; height: 100dvh;
+    background: #01060f;
+    z-index: 9999;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    font-family: 'Segoe UI', 'PingFang SC', sans-serif;
+  }
+  #rotate-hint .icon {
+    font-size: 64px;
+    animation: rotateHint 1.5s ease-in-out infinite;
+  }
+  @keyframes rotateHint {
+    0%, 100% { transform: rotate(0deg); }
+    50% { transform: rotate(90deg); }
+  }
+  #rotate-hint .text {
+    color: #00e5ff;
+    font-size: 18px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.6;
+  }
+  #rotate-hint .sub {
+    color: #5a7a9a;
+    font-size: 13px;
+  }
+  @media (orientation: portrait) {
+    #rotate-hint { display: flex; }
+    #game-wrapper { display: none; }
+  }
+  @media (orientation: landscape) {
+    #rotate-hint { display: none; }
+    #game-wrapper { display: flex; }
+  }
+</style>
+</head>
+<body>
+<div id="rotate-hint">
+  <div class="icon">📱</div>
+  <div class="text">请将设备旋转至横屏<br>以获得最佳游戏体验</div>
+  <div class="sub">Rotate your device to landscape mode</div>
+</div>
+<div id="game-wrapper">
+  <canvas id="game" width="1800" height="1200"></canvas>
+</div>
+<script>
+// ============================================================
+// 游戏主程序
+// ============================================================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const SCALE = 2;                          // 渲染倍率：逻辑坐标 900×600 → 物理像素 1800×1200
+const W = canvas.width / SCALE;           // 900
+const H = canvas.height / SCALE;          // 600
+
+// ---- 响应式缩放 ----
+let scaleRatio = 1;
+let canvasOffsetX = 0;
+let canvasOffsetY = 0;
+
+function resizeCanvas() {
+  const wrapper = document.getElementById('game-wrapper');
+  const maxW = wrapper.clientWidth;
+  const maxH = wrapper.clientHeight;
+  const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
+  scaleRatio = ratio;
+  canvas.style.width = (canvas.width * ratio) + 'px';
+  canvas.style.height = (canvas.height * ratio) + 'px';
+  canvasOffsetX = (maxW - canvas.width * ratio) / 2;
+  canvasOffsetY = (maxH - canvas.height * ratio) / 2;
+}
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 100));
+resizeCanvas();
+
+function canvasToGame(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (clientX - rect.left) / scaleRatio / SCALE,
+    y: (clientY - rect.top) / scaleRatio / SCALE,
+  };
+}
+
+console.log('Canvas initialized:', W, 'x', H, 'physical:', canvas.width, 'x', canvas.height, 'scale:', SCALE);
+
+// ---- 尝试强制锁定横屏（需要用户交互触发）----
+function requestLandscape() {
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {
+      // 锁定失败不处理，提示已经显示了
+    });
+  }
+}
+// 需要用户交互后才能锁定，监听第一次点击
+document.addEventListener('click', requestLandscape, { once: true });
+document.addEventListener('touchstart', requestLandscape, { once: true });
+
+// ---- 游戏状态 ----
+let gameState = 'start'; // 'start' | 'playing' | 'gameover'
+
+// ---- 鼠标位置 ----
+let mouseX = 0;
+let mouseY = 0;
+let mouseClicked = false;
+
+canvas.addEventListener('mousemove', (e) => {
+  const pos = canvasToGame(e.clientX, e.clientY);
+  mouseX = pos.x;
+  mouseY = pos.y;
+});
+
+canvas.addEventListener('click', (e) => {
+  const pos = canvasToGame(e.clientX, e.clientY);
+  mouseX = pos.x;
+  mouseY = pos.y;
+  mouseClicked = true;
+});
+
+// ---- 背景粒子 ----
+let bgParticles = [];
+
+function initBgParticles() {
+  bgParticles = [];
+  for (let i = 0; i < 40; i++) {
+    bgParticles.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      size: Math.random() * 3 + 1,
+      speed: Math.random() * 0.4 + 0.1,
+      alpha: Math.random() * 0.4 + 0.1,
+      pulse: Math.random() * Math.PI * 2,
+      pulseSpeed: Math.random() * 0.03 + 0.01,
+      hue: Math.random() < 0.3 ? 180 : 200,
+    });
+  }
+}
+
+function updateBgParticles() {
+  for (const p of bgParticles) {
+    p.y += p.speed;
+    if (p.y > H) {
+      p.y = -5;
+      p.x = Math.random() * W;
+    }
+  }
+}
+
+function drawBackground() {
+  const grad = ctx.createRadialGradient(W / 2, H * 0.3, 50, W / 2, H * 0.5, W);
+  grad.addColorStop(0, '#0a1a2e');
+  grad.addColorStop(0.5, '#050d1a');
+  grad.addColorStop(1, '#01060f');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function drawBackgroundParticles() {
+  for (const p of bgParticles) {
+    p.pulse += p.pulseSpeed;
+    const glow = 0.5 + Math.sin(p.pulse) * 0.5;
+    const alpha = p.alpha * glow;
+    ctx.fillStyle = `hsla(${p.hue}, 80%, 70%, ${alpha})`;
+    ctx.shadowColor = `hsla(${p.hue}, 80%, 60%, ${alpha * 0.8})`;
+    ctx.shadowBlur = p.size * 4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+initBgParticles();
+
+// ---- 按钮辅助函数 ----
+function drawButton(x, y, w, h, text, color) {
+  const isHover = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+  const bgColor = isHover ? color : 'rgba(0, 229, 255, 0.1)';
+  const borderColor = isHover ? '#fff' : color;
+
+  ctx.shadowColor = isHover ? color : 'transparent';
+  ctx.shadowBlur = isHover ? 15 : 0;
+
+  ctx.fillStyle = bgColor;
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = isHover ? '#01060f' : '#fff';
+  ctx.font = 'bold 20px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + w / 2, y + h / 2);
+}
+
+// ---- 开始界面 ----
+function renderStartScreen() {
+  drawBackground();
+  updateBgParticles();
+  drawBackgroundParticles();
+
+  // 标题光晕
+  const titleY = H * 0.22;
+  ctx.shadowColor = '#00e5ff';
+  ctx.shadowBlur = 30 + Math.sin(Date.now() / 1500) * 10;
+  ctx.fillStyle = '#00e5ff';
+  ctx.font = 'bold 52px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('酵母卫士', W / 2, titleY);
+  ctx.shadowBlur = 0;
+
+  // 副标题
+  ctx.fillStyle = '#4fc3f7';
+  ctx.font = '16px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText('Saccharomyces Defender', W / 2, titleY + 32);
+
+  // 标签线
+  ctx.fillStyle = '#b0d4f1';
+  ctx.font = '14px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText('守护防线 · 消灭病毒 · 类Rogue成长', W / 2, titleY + 58);
+
+  // IP 形象 — 大号酵母细胞 + 呼吸动画
+  const ipY = H * 0.48;
+  const time = Date.now() / 1000;
+  const scale = 1 + Math.sin(time * 2.5) * 0.06;
+  ctx.save();
+  ctx.translate(W / 2, ipY);
+  ctx.scale(scale, scale);
+
+  // 外发光
+  ctx.shadowColor = '#00e5ff';
+  ctx.shadowBlur = 35;
+
+  // 主体
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 40, 35, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 内层
+  ctx.fillStyle = 'rgba(180, 245, 255, 0.5)';
+  ctx.beginPath();
+  ctx.ellipse(0, -5, 22, 18, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 出芽
+  ctx.fillStyle = '#80f0ff';
+  ctx.beginPath();
+  ctx.arc(30, -25, 7 + Math.sin(time * 4) * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // 标签
+  ctx.fillStyle = '#5a7a9a';
+  ctx.font = '12px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText('基于酿酒酵母的甲流生物识别传感器', W / 2, ipY + 60);
+
+  // 开始按钮
+  drawButton(W / 2 - 100, H * 0.72, 200, 50, '开始游戏', '#00e5ff');
+
+  // 排行榜 (右侧面板)
+  const lb = loadLeaderboard();
+  if (lb.length > 0) {
+    const lbX = W - 170;
+    const lbY = 140;
+    // 面板背景
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.04)';
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(lbX - 10, lbY - 10, 160, 160, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#5a7a9a';
+    ctx.font = 'bold 11px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('排行榜', lbX + 2, lbY + 8);
+
+    ctx.font = '10px "Segoe UI", "PingFang SC", sans-serif';
+    const show = lb.slice(0, 5);
+    show.forEach((e, i) => {
+      const rowY = lbY + 26 + i * 22;
+      const rank = i + 1;
+      ctx.fillStyle = rank <= 3 ? '#ffd54f' : '#7a8a9a';
+      ctx.fillText(`${rank}.`, lbX + 2, rowY);
+      ctx.fillStyle = '#b0d4f1';
+      ctx.fillText(e.name, lbX + 22, rowY);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillText(e.score, lbX + 148, rowY);
+      ctx.textAlign = 'left';
+    });
+  }
+
+  // 操作说明
+  const isTouch = 'ontouchstart' in window;
+  ctx.fillStyle = '#4a6a8a';
+  ctx.font = '13px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  if (isTouch) {
+    ctx.fillText('拖拽酵母移动 · 自动射击 · 右下按钮发酵', W / 2, H * 0.92);
+  } else {
+    ctx.fillText('鼠标拖拽 / A,D 移动  |  自动射击  |  空格键发酵', W / 2, H * 0.92);
+  }
+
+  // 处理点击
+  if (mouseClicked) {
+    if (mouseX >= W / 2 - 100 && mouseX <= W / 2 + 100 &&
+        mouseY >= H * 0.72 && mouseY <= H * 0.72 + 50) {
+      initGame();
+      gameState = 'playing';
+    }
+    mouseClicked = false;
+  }
+}
+
+// ---- 拖拽输入 (鼠标 + 触控统一) ----
+let isDragging = false;
+let dragOffsetX = 0;
+
+canvas.addEventListener('pointerdown', (e) => {
+  const pos = canvasToGame(e.clientX, e.clientY);
+  // 代谢超频按钮检测
+  if (gameState === 'playing' &&
+      pos.x >= W - 55 && pos.x <= W - 15 &&
+      pos.y >= H - 45 && pos.y <= H - 5) {
+    triggerFermentation();
+    return;
+  }
+  if (gameState === 'playing' && Math.abs(pos.x - (player.x + player.w / 2)) < 60 &&
+      Math.abs(pos.y - (player.y + player.h / 2)) < 60) {
+    isDragging = true;
+    dragOffsetX = player.x + player.w / 2 - pos.x;
+    canvas.setPointerCapture(e.pointerId);
+  } else {
+    mouseX = pos.x;
+    mouseY = pos.y;
+    mouseClicked = true;
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const pos = canvasToGame(e.clientX, e.clientY);
+  if (isDragging) {
+    let newX = pos.x + dragOffsetX - player.w / 2;
+    newX = Math.max(0, Math.min(W - player.w, newX));
+    player.x = newX;
+  } else {
+    mouseX = pos.x;
+    mouseY = pos.y;
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (isDragging) {
+    isDragging = false;
+    canvas.releasePointerCapture(e.pointerId);
+  }
+});
+
+// ---- 键盘输入 ----
+const keys = {};
+window.addEventListener('keydown', (e) => {
+  // 排行榜姓名输入优先
+  if (pendingNameInput) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (inputName.trim()) {
+        addToLeaderboard(inputName.trim(), glucose, waveNumber, gameTime);
+      }
+      pendingNameInput = false;
+      inputName = '';
+      return;
+    }
+    if (e.key === 'Backspace') {
+      e.preventDefault();
+      inputName = inputName.slice(0, -1);
+      return;
+    }
+    if (e.key.length === 1 && inputName.length < 8) {
+      e.preventDefault();
+      inputName += e.key;
+      return;
+    }
+    e.preventDefault();
+    return;
+  }
+  keys[e.key] = true;
+  if (e.key === ' ') {
+    e.preventDefault();
+    triggerFermentation();
+    return;
+  }
+  if (['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].includes(e.key)) {
+    e.preventDefault();
+  }
+});
+window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+// ---- 玩家 ----
+let player = null;
+
+function initPlayer() {
+  player = {
+    x: W / 2 - 25,
+    y: H - 170,
+    w: 50,
+    h: 50,
+    invincible: false,
+    invincibleTimer: 0,
+    alive: true,
+  };
+}
+
+function updatePlayer() {
+  const speed = 3;
+  if (!isDragging) {
+    if (keys['a'] || keys['A'] || keys['ArrowLeft']) {
+      player.x -= speed;
+    }
+    if (keys['d'] || keys['D'] || keys['ArrowRight']) {
+      player.x += speed;
+    }
+  }
+  if (player.x < 0) player.x = 0;
+  if (player.x + player.w > W) player.x = W - player.w;
+
+  if (player.invincible) {
+    player.invincibleTimer--;
+    if (player.invincibleTimer <= 0) {
+      player.invincible = false;
+    }
+  }
+}
+
+// ---- 代谢超频 ----
+function triggerFermentation() {
+  if (gameState !== 'playing') return;
+  if (atp < 25) return;
+  if (fermentCooldown > 0) return;
+  atp -= 25;
+  fermentTimer = 300;   // 5秒 @ 60FPS
+  fermentCooldown = 900; // 15秒冷却
+}
+
+function drawPlayer() {
+  if (player.invincible && Math.floor(Date.now() / 100) % 2 === 0) {
+    ctx.globalAlpha = 0.3;
+  }
+
+  const cx = player.x + player.w / 2;
+  const cy = player.y + player.h / 2;
+
+  // 外发光
+  ctx.shadowColor = fermentTimer > 0 ? '#ff9800' : '#00e5ff';
+  ctx.shadowBlur = fermentTimer > 0
+    ? (18 + Math.sin(Date.now() / 100) * 6)
+    : (20 + Math.sin(Date.now() / 500) * 5);
+
+  // 主体 — 酵母细胞椭圆
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, player.w / 2.5, player.h / 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 内层高光
+  ctx.fillStyle = 'rgba(180, 245, 255, 0.7)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy - 3, player.w / 5, player.h / 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 出芽标记 (酵母特征)
+  ctx.fillStyle = '#80f0ff';
+  ctx.beginPath();
+  ctx.arc(cx + player.w / 3, cy - player.h / 3, 5 + Math.sin(Date.now() / 300) * 1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+}
+
+// ---- 病毒 ----
+let viruses = [];
+let virusTimer = 0;
+let virusInterval = 120;
+let waveNumber = 1;
+let waveTimer = 0;
+let waveDuration = 30 * 60; // 30秒 @ 60FPS
+let freezeTimer = 0;
+
+function getWaveConfig() {
+  // 波次决定基础血量和生成间隔
+  let baseHp, interval;
+  if (waveNumber <= 5) {
+    const configs = [
+      { hp: 1, interval: 120 },
+      { hp: 2, interval: 108 },
+      { hp: 3, interval: 90 },
+      { hp: 4, interval: 78 },
+      { hp: 5, interval: 60 },
+    ];
+    const cfg = configs[waveNumber - 1];
+    baseHp = cfg.hp;
+    interval = cfg.interval;
+  } else {
+    const extra = waveNumber - 5;
+    baseHp = 5 + extra;
+    interval = Math.max(30, 60 - extra * 5);
+  }
+
+  // 速度：时间 + 波次双因子
+  const minutes = Math.floor(gameTime / 3600);
+  const speed = 0.5 + minutes * 0.15 + waveNumber * 0.05;
+
+  // HP：波次 + 时间双因子指数增长
+  const hp = Math.ceil(baseHp * (1 + waveNumber * 0.6 + minutes * 0.1));
+
+  return { hp, speed, interval };
+}
+
+function spawnVirus() {
+  const config = getWaveConfig();
+  let hp = config.hp;
+  let w = 36, h = 36;
+  let speedY = config.speed * 1.5;  // 基础移速
+  let type = 'normal';
+
+  if (waveNumber >= 3 && Math.random() < 0.2) {
+    type = 'fast';
+    hp = 1;
+    w = 48; h = 22;
+    speedY = config.speed * 3.0;  // 快速病毒 2x
+  }
+  if (waveNumber >= 5 && Math.random() < 0.15) {
+    type = 'big';
+    hp = config.hp * 3;
+    w = 54; h = 54;
+    speedY = config.speed * 0.75;  // 大型病毒 0.5x
+  }
+
+  // 高波次批量生成：增加战场密度，但道具冷却已限制掉落频率
+  let count = 1;
+  if (waveNumber >= 10) {
+    count = Math.random() < 0.3 ? 3 : 2;
+  } else if (waveNumber >= 5) {
+    count = Math.random() < 0.3 ? 2 : 1;
+  }
+
+  for (let i = 0; i < count; i++) {
+    viruses.push({
+      x: Math.random() * (W - w - 40) + 20,
+      y: -h - i * 30,  // 错开 Y 位置，避免多只病毒完全重叠
+      w, h,
+      hp,
+      maxHp: hp,
+      speedY,
+      type,
+      alive: true,
+    });
+  }
+}
+
+function initViruses() {
+  viruses = [];
+  virusTimer = 0;
+  virusInterval = 120;
+  waveNumber = 1;
+  waveTimer = 0;
+  freezeTimer = 0;
+}
+
+function updateViruses() {
+  waveTimer++;
+  if (waveTimer >= waveDuration) {
+    waveTimer = 0;
+    waveNumber++;
+  }
+
+  if (freezeTimer > 0) freezeTimer--;
+
+  const config = getWaveConfig();
+  virusTimer++;
+  if (virusTimer >= config.interval) {
+    virusTimer = 0;
+    spawnVirus();
+  }
+
+  const speedMultiplier = freezeTimer > 0 ? 0.5 : 1;
+  for (const v of viruses) {
+    v.y += v.speedY * speedMultiplier;
+    if (v.y > H + 50) {
+      v.alive = false;
+    }
+  }
+  viruses = viruses.filter(v => v.alive);
+}
+
+function drawViruses() {
+  for (const v of viruses) {
+    ctx.save();
+    const cx = v.x + v.w / 2;
+    const cy = v.y + v.h / 2;
+    const t = Date.now() / 1000;
+
+    if (v.type === 'fast') {
+      drawRodVirus(cx, cy, v.w, v.h, t);
+    } else if (v.type === 'big') {
+      drawPhageVirus(cx, cy, v.w, v.h, t);
+    } else {
+      drawSphereVirus(cx, cy, v.w, v.h, t);
+    }
+
+    // 血条
+    if (v.maxHp > 1) {
+      const barW = v.w;
+      const barH = 4;
+      const barX = v.x;
+      const barY = v.y - 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = '#ff5252';
+      ctx.fillRect(barX, barY, barW * (v.hp / v.maxHp), barH);
+    }
+    ctx.restore();
+  }
+}
+
+function drawSphereVirus(cx, cy, w, h, t) {
+  const r = w / 2;
+  // 外发光
+  ctx.shadowColor = '#c62828';
+  ctx.shadowBlur = 12;
+  // 主体
+  ctx.fillStyle = '#ef5350';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // 刺突蛋白 (8 根，旋转)
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 8; i++) {
+    const angle = (Math.PI * 2 / 8) * i + t;
+    const sx = cx + Math.cos(angle) * (r - 3);
+    const sy = cy + Math.sin(angle) * (r - 3);
+    const ex = cx + Math.cos(angle) * (r + 6);
+    const ey = cy + Math.sin(angle) * (r + 6);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 内层暗核
+  ctx.fillStyle = 'rgba(180, 30, 30, 0.4)';
+  ctx.beginPath();
+  ctx.arc(cx - 2, cy - 2, r * 0.4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawRodVirus(cx, cy, w, h, t) {
+  const rx = w / 2;
+  const ry = h / 2;
+  // 外发光
+  ctx.shadowColor = '#ff3d00';
+  ctx.shadowBlur = 10;
+  // 杆状主体 (横向椭圆)
+  ctx.fillStyle = '#ff7043';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // 表面螺旋纹理
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.5;
+  const segments = 6;
+  const segW = (w * 0.7) / segments;
+  for (let i = 0; i < segments; i++) {
+    const sx = cx - w * 0.35 + i * segW + segW / 2;
+    const offsetY = Math.sin(t * 3 + i * 0.8) * 2;
+    ctx.beginPath();
+    ctx.moveTo(sx, cy - ry * 0.6 + offsetY);
+    ctx.lineTo(sx, cy + ry * 0.6 - offsetY);
+    ctx.stroke();
+  }
+  // 两端高亮
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.beginPath();
+  ctx.ellipse(cx - rx * 0.7, cy, 4, ry * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(cx + rx * 0.7, cy, 4, ry * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPhageVirus(cx, cy, w, h, t) {
+  // 外发光
+  ctx.shadowColor = '#b71c1c';
+  ctx.shadowBlur = 14;
+  // 头部 (六边形)
+  const headR = w * 0.35;
+  ctx.fillStyle = '#d32f2f';
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI / 3 * i - Math.PI / 6 + t * 0.3;
+    const px = cx + Math.cos(angle) * headR;
+    const py = cy - h * 0.15 + Math.sin(angle) * headR;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  // 尾鞘 (矩形)
+  const tailW = w * 0.15;
+  const tailH = h * 0.35;
+  ctx.fillStyle = '#b71c1c';
+  ctx.beginPath();
+  ctx.roundRect(cx - tailW / 2, cy + h * 0.05, tailW, tailH, 3);
+  ctx.fill();
+  // 尾鞘横纹
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 3; i++) {
+    const sy = cy + h * 0.08 + i * tailH / 3;
+    ctx.beginPath();
+    ctx.moveTo(cx - tailW / 2 + 1, sy);
+    ctx.lineTo(cx + tailW / 2 - 1, sy);
+    ctx.stroke();
+  }
+  // 尾丝 (6 条放射)
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 1.5;
+  const tailBaseY = cy + h * 0.05 + tailH;
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI / 3 * i + t * 0.5;
+    const ex = cx + Math.cos(angle) * w * 0.4;
+    const ey = tailBaseY + Math.abs(Math.sin(angle)) * h * 0.2;
+    ctx.beginPath();
+    ctx.moveTo(cx, tailBaseY);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    // 尾丝末端小球
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ---- 子弹 ----
+let spores = [];
+let sporeTimer = 0;
+let sporeInterval = 20;
+let sporeDamage = 1;
+
+function initSpores() {
+  spores = [];
+  sporeTimer = 0;
+  sporeInterval = 20;
+  sporeDamage = 1;
+  multiCount = 0;
+}
+
+function updateSpores() {
+  sporeTimer++;
+  const effectiveInterval = fermentTimer > 0 ? Math.max(1, Math.floor(sporeInterval / 3)) : sporeInterval;
+  if (sporeTimer >= effectiveInterval) {
+    sporeTimer = 0;
+    const cx = player.x + player.w / 2;
+    const totalStreams = 1 + multiCount; // 弹道数
+    const spacing = 10; // 弹道间距
+    const startX = cx - ((totalStreams - 1) * spacing) / 2 - 3;
+    for (let i = 0; i < totalStreams; i++) {
+      spores.push({
+        x: startX + i * spacing,
+        y: player.y - 10,
+        w: 6,
+        h: 15,
+        speedY: -8,
+        alive: true,
+      });
+    }
+  }
+
+  for (const b of spores) {
+    b.y += b.speedY;
+    if (b.y + b.h < 0) {
+      b.alive = false;
+    }
+  }
+  spores = spores.filter(b => b.alive);
+}
+
+function drawSpores() {
+  for (const b of spores) {
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur = 8;
+    const grad = ctx.createLinearGradient(b.x, b.y, b.x, b.y + b.h);
+    grad.addColorStop(0, '#e0f7fa');
+    grad.addColorStop(1, '#00e5ff');
+    ctx.fillStyle = grad;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ---- 游戏核心函数 ----
+// ---- 游戏统计 ----
+let gameTime = 0;
+let killCount = 0;
+let glucose = 0;
+let mutationCount = 0;
+let bestTime = 0;
+
+// ---- 排行榜姓名输入 ----
+let pendingNameInput = false;
+let inputName = '';
+let cursorBlink = 0;
+
+// ---- 排行榜 (localStorage) ----
+const LEADERBOARD_KEY = 'yeastDefenderLeaderboard';
+const MAX_LEADERBOARD = 30;
+
+function loadLeaderboard() {
+  try {
+    const data = localStorage.getItem(LEADERBOARD_KEY);
+    if (!data) return [];
+    let list = JSON.parse(data);
+    // 同名去重，保留最高分
+    const seen = new Map();
+    for (const e of list) {
+      const prev = seen.get(e.name);
+      if (!prev || e.score > prev.score) {
+        seen.set(e.name, e);
+      }
+    }
+    const deduped = [...seen.values()];
+    deduped.sort((a, b) => b.score - a.score);
+    // 如果数据有变化，回写清理后的结果
+    if (deduped.length !== list.length) {
+      saveLeaderboard(deduped);
+    }
+    return deduped;
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveLeaderboard(list) {
+  try {
+    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list));
+  } catch (e) {
+    // localStorage 不可用时静默失败
+  }
+}
+
+function addToLeaderboard(name, glucose, wave, time) {
+  const list = loadLeaderboard();
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2,'0')}-${now.getDate().toString().padStart(2,'0')}`;
+  const existing = list.find(e => e.name === name);
+  if (existing) {
+    if (glucose > existing.score) {
+      existing.score = glucose;
+      existing.wave = wave;
+      existing.time = time;
+      existing.date = dateStr;
+    }
+  } else {
+    list.push({ name, score: glucose, wave, time, date: dateStr });
+  }
+  list.sort((a, b) => b.score - a.score);
+  const top30 = list.slice(0, MAX_LEADERBOARD);
+  saveLeaderboard(top30);
+  return top30.findIndex(e => e.name === name && e.score === glucose);
+}
+
+function isHighScore(glucose) {
+  const list = loadLeaderboard();
+  if (list.length < MAX_LEADERBOARD) return true;
+  return glucose > list[list.length - 1].score;
+}
+
+// ---- 易感染人群 ----
+let crowd = [];
+let crowdShield = 0;
+let viralLoad = 0;
+let playerShield = 0;
+let coughParticles = [];
+let coughTimer = 0;
+let crowdLineY = 0;
+
+// ---- ATP 能量系统 ----
+let atp = 0;
+let fermentTimer = 0;
+let fermentCooldown = 0;
+let ethanolTrails = [];
+
+function initCrowd() {
+  crowdShield = 0;
+  const count = 8;
+  const spacing = 75;
+  const startX = (W - (count - 1) * spacing) / 2 - 15;
+  crowdLineY = H - 110;
+  const hairColors = ['#5d4037', '#3e2723', '#4e342e', '#795548', '#8d6e63', '#6d4c41', '#4e342e', '#5d4037'];
+  crowd = [];
+  for (let i = 0; i < count; i++) {
+    crowd.push({
+      x: startX + i * spacing,
+      y: crowdLineY,
+      w: 30,
+      h: 44,
+      alive: true,
+      hairColor: hairColors[i],
+      heightOff: (Math.random() - 0.5) * 6, // 身高微调 ±3px
+    });
+  }
+}
+
+function drawCrowd() {
+  // 人群护盾条
+  if (crowdShield > 0) {
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 4]);
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(crowd[0].x - 10, crowdLineY - 15);
+    ctx.lineTo(crowd[crowd.length - 1].x + crowd[crowd.length - 1].w + 10, crowdLineY - 15);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = '12px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`群体免疫 x${crowdShield}`, W / 2, crowdLineY - 25);
+  }
+
+  // 根据 viralLoad 计算衣服颜色和肤色
+  let clothColor, skinColor;
+  if (viralLoad < 30) {
+    clothColor = '#78909c'; skinColor = '#a5d6a7';
+  } else if (viralLoad < 60) {
+    clothColor = '#fff176'; skinColor = '#ffcc80';
+  } else if (viralLoad < 80) {
+    clothColor = '#ff9800'; skinColor = '#ffab91';
+  } else {
+    clothColor = '#ef5350'; skinColor = '#ffcdd2';
+  }
+
+  for (const c of crowd) {
+    const cx = c.x + c.w / 2;
+    const baseY = c.y + c.heightOff;
+
+    // 身体 (梯形)
+    ctx.fillStyle = clothColor;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, baseY + 42);
+    ctx.lineTo(cx + 8, baseY + 42);
+    ctx.lineTo(cx + 10, baseY + 20);
+    ctx.lineTo(cx - 10, baseY + 20);
+    ctx.closePath();
+    ctx.fill();
+
+    // 手臂
+    ctx.strokeStyle = skinColor;
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, baseY + 24);
+    ctx.lineTo(cx - 14, baseY + 36);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + 10, baseY + 24);
+    ctx.lineTo(cx + 14, baseY + 36);
+    ctx.stroke();
+
+    // 腿
+    ctx.strokeStyle = clothColor;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, baseY + 42);
+    ctx.lineTo(cx - 5, baseY + 50);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + 4, baseY + 42);
+    ctx.lineTo(cx + 5, baseY + 50);
+    ctx.stroke();
+
+    // 头
+    ctx.fillStyle = skinColor;
+    ctx.beginPath();
+    ctx.arc(cx, baseY + 12, 10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 头发
+    ctx.fillStyle = c.hairColor;
+    ctx.beginPath();
+    ctx.arc(cx, baseY + 8, 10.5, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(cx - 11, baseY + 6, 22, 4);
+
+    // 眼睛
+    ctx.fillStyle = '#263238';
+    ctx.beginPath();
+    ctx.arc(cx - 3, baseY + 10, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx + 3, baseY + 10, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ---- 咳嗽粒子 ----
+function updateCoughParticles() {
+  if (gameState !== 'playing') return;
+
+  // 更新现有粒子
+  for (const p of coughParticles) {
+    p.y -= p.speedY;
+    p.life--;
+    p.alpha = p.life / p.maxLife * 0.6;
+    p.size *= 0.97;
+  }
+  coughParticles = coughParticles.filter(p => p.life > 0);
+
+  // 生成新粒子
+  if (viralLoad > 50) {
+    coughTimer--;
+    if (coughTimer <= 0) {
+      coughTimer = 30 + Math.floor(Math.random() * 30); // 30-60 帧
+      const count = 1 + Math.floor(Math.random() * 2); // 1-2 个
+      for (let i = 0; i < count; i++) {
+        const person = crowd[Math.floor(Math.random() * crowd.length)];
+        coughParticles.push({
+          x: person.x + 15 + (Math.random() - 0.5) * 20,
+          y: person.y + person.heightOff + 5,
+          size: 4 + Math.random() * 4,
+          speedY: 0.5 + Math.random() * 0.5,
+          life: 20 + Math.floor(Math.random() * 20),
+          maxLife: 40,
+          alpha: 0.6,
+        });
+      }
+    }
+  }
+}
+
+function drawCoughParticles() {
+  for (const p of coughParticles) {
+    ctx.fillStyle = `rgba(255,255,255,${p.alpha})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ---- 乙醇残留物绘制 ----
+function drawEthanolTrails() {
+  for (const et of ethanolTrails) {
+    const alpha = (et.life / et.maxLife) * 0.4;
+    ctx.fillStyle = `rgba(255, 152, 0, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(et.x, et.y, et.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ---- 道具 ----
+let powerUps = [];
+let dropCooldown = 0;
+const DROP_COOLDOWN_MAX = 180; // 3 秒全局冷却 (60 FPS × 3)
+const POWERUP_TYPES = ['bomb', 'rapid', 'damage', 'multi', 'shield_player', 'shield_crowd', 'freeze', 'cluster', 'chain'];
+const POWERUP_DISPLAY_NAMES = {
+  bomb: '溶菌酶',
+  rapid: '信号转导',
+  damage: '亲和力',
+  multi: '多价结合',
+  shield_player: '细胞壁',
+  shield_crowd: '群体免疫',
+  freeze: '低温抑制',
+  cluster: 'GPCR 信号放大',
+  chain: 'STE2 链式传染',
+};
+let rapidCount = 0;
+let damageCount = 0;
+let multiCount = 0;
+let clusterTimer = 0;
+let chainCount = 0;
+
+// 动态掉落概率池
+let dropProbs = {
+  bomb: 0.04,
+  rapid: 0.06,
+  damage: 0.04,
+  multi: 0.01,
+  shield_player: 0.05,
+  shield_crowd: 0.05,
+  freeze: 0.04,
+  cluster: 0.03,
+  chain: 0.03,
+};
+
+function updateDropProbs(picked) {
+  if (picked === 'multi') {
+    dropProbs.damage = Math.min(0.25, dropProbs.damage + 0.02);
+    dropProbs.rapid = Math.max(0.01, dropProbs.rapid - 0.01);
+  } else if (picked === 'damage') {
+    dropProbs.multi = Math.min(0.20, dropProbs.multi + 0.02);
+    dropProbs.rapid = Math.max(0.01, dropProbs.rapid - 0.01);
+  } else if (picked === 'rapid') {
+    dropProbs.multi = Math.min(0.20, dropProbs.multi + 0.02);
+    dropProbs.damage = Math.min(0.25, dropProbs.damage + 0.02);
+  } else if (picked === 'cluster') {
+    dropProbs.chain = Math.min(0.15, dropProbs.chain + 0.02);
+    dropProbs.multi = Math.min(0.10, dropProbs.multi + 0.02);
+    dropProbs.rapid = Math.max(0.02, dropProbs.rapid - 0.01);
+  } else if (picked === 'chain') {
+    dropProbs.cluster = Math.min(0.10, dropProbs.cluster + 0.02);
+    dropProbs.damage = Math.min(0.10, dropProbs.damage + 0.02);
+    dropProbs.rapid = Math.max(0.02, dropProbs.rapid - 0.01);
+  }
+}
+
+function initPowerUps() {
+  powerUps = [];
+  dropCooldown = 0;
+  rapidCount = 0;
+  damageCount = 0;
+  multiCount = 0;
+  clusterTimer = 0;
+  chainCount = 0;
+  dropProbs = {
+    bomb: 0.04,
+    rapid: 0.06,
+    damage: 0.04,
+    multi: 0.01,
+    shield_player: 0.05,
+    shield_crowd: 0.05,
+    freeze: 0.04,
+    cluster: 0.03,
+    chain: 0.03,
+  };
+}
+
+function spawnPowerUp(x, y) {
+  // 全局冷却：3 秒内不掉落新道具
+  if (dropCooldown > 0) return;
+
+  // 计算总概率
+  const totalProb = Object.values(dropProbs).reduce((a, b) => a + b, 0);
+  if (Math.random() > totalProb) return;
+
+  // 加权随机选择
+  let r = Math.random() * totalProb;
+  let chosen = POWERUP_TYPES[0];
+  for (const type of POWERUP_TYPES) {
+    r -= dropProbs[type];
+    if (r <= 0) {
+      chosen = type;
+      break;
+    }
+  }
+
+  powerUps.push({
+    x, y,
+    w: 28, h: 28,
+    speedY: 1,
+    type: chosen,
+    alive: true,
+  });
+
+  // 质粒二选一：25% 概率额外生成第二个道具
+  if (Math.random() < 0.25) {
+    const otherTypes = POWERUP_TYPES.filter(t => t !== chosen);
+    const otherTotalProb = otherTypes.reduce((a, t) => a + dropProbs[t], 0);
+    let r2 = Math.random() * otherTotalProb;
+    let chosen2 = otherTypes[0];
+    for (const type of otherTypes) {
+      r2 -= dropProbs[type];
+      if (r2 <= 0) {
+        chosen2 = type;
+        break;
+      }
+    }
+    const pairId = Date.now();
+    powerUps.push({
+      x: Math.min(x + 50, W - 48),
+      y,
+      w: 28, h: 28,
+      speedY: 1,
+      type: chosen2,
+      alive: true,
+      linked: true,
+      pairId: pairId,
+    });
+    powerUps[powerUps.length - 2].linked = true;
+    powerUps[powerUps.length - 2].pairId = pairId;
+  }
+
+  // 触发全局冷却
+  dropCooldown = DROP_COOLDOWN_MAX;
+}
+
+function updatePowerUps() {
+  if (dropCooldown > 0) dropCooldown--;
+  if (clusterTimer > 0) clusterTimer--;
+  for (const p of powerUps) {
+    p.y += p.speedY;
+    if (p.y > H + 30) p.alive = false;
+  }
+  powerUps = powerUps.filter(p => p.alive);
+}
+
+function applyPowerUp(type) {
+  mutationCount++;
+  switch (type) {
+    case 'bomb':
+      // 仅清除病毒实体，道具不受影响
+      for (const v of viruses) v.alive = false;
+      break;
+    case 'rapid':
+      rapidCount++;
+      sporeInterval = Math.max(3, 20 - rapidCount * 5);
+      updateDropProbs('rapid');
+      break;
+    case 'damage':
+      damageCount++;
+      sporeDamage = 1 + damageCount;
+      updateDropProbs('damage');
+      break;
+    case 'multi':
+      multiCount++;
+      // 独立区间：在当前攻速基础上减 50%，但不慢于初始攻速
+      sporeInterval = Math.min(20, sporeInterval * 1.5);
+      updateDropProbs('multi');
+      break;
+    case 'shield_player':
+      playerShield++;
+      break;
+    case 'shield_crowd':
+      crowdShield += 3;
+      break;
+    case 'freeze':
+      freezeTimer = 360;
+      break;
+    case 'cluster':
+      clusterTimer = 480;
+      break;
+    case 'chain':
+      chainCount = Math.min(3, chainCount + 1);
+      break;
+  }
+}
+
+function drawPowerUps() {
+  const colors = {
+    bomb: '#ff5722', rapid: '#ffeb3b', damage: '#f44336',
+    multi: '#ce93d8', shield_player: '#2196f3', shield_crowd: '#00e5ff', freeze: '#80deea',
+    cluster: '#7c4dff', chain: '#ffab00',
+  };
+  const labels = {
+    bomb: '溶', rapid: '信', damage: '亲',
+    multi: '多', shield_player: '细', shield_crowd: '群', freeze: '低',
+    cluster: '放', chain: '传',
+  };
+  for (const p of powerUps) {
+    // 绘制质粒连接线
+    if (p.linked && p.pairId) {
+      const partner = powerUps.find(pp => pp.pairId === p.pairId && pp !== p);
+      if (partner && partner.alive) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(p.x + p.w / 2, p.y + p.h / 2);
+        ctx.lineTo(partner.x + partner.w / 2, partner.y + partner.h / 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const midX = (p.x + partner.x) / 2 + p.w / 2;
+        const midY = (p.y + partner.y) / 2 - 15;
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.font = '11px "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('二选一', midX, midY);
+        ctx.restore();
+      }
+    }
+    const pulse = 1 + Math.sin(Date.now() / 200) * 0.15;
+    ctx.save();
+    ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+    ctx.scale(pulse, pulse);
+
+    // 外光晕
+    ctx.shadowColor = colors[p.type];
+    ctx.shadowBlur = 12;
+
+    // 六边形
+    ctx.fillStyle = colors[p.type];
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.PI / 3 * i - Math.PI / 6;
+      const r = p.w / 2;
+      const px = Math.cos(angle) * r;
+      const py = Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labels[p.type], 0, 0);
+    ctx.restore();
+  }
+}
+
+// ---- 粒子特效 ----
+let killParticles = [];
+
+function spawnKillParticles(x, y) {
+  const count = 12;
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+    const speed = Math.random() * 3 + 2;
+    killParticles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 30,
+      maxLife: 30,
+      size: Math.random() * 3 + 2,
+    });
+  }
+}
+
+function updateParticles() {
+  for (const p of killParticles) {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+  }
+  killParticles = killParticles.filter(p => p.life > 0);
+}
+
+function drawParticles() {
+  for (const p of killParticles) {
+    const alpha = p.life / p.maxLife;
+    ctx.shadowColor = `rgba(0, 229, 255, ${alpha})`;
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = `rgba(100, 255, 200, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+}
+
+// ---- 碰撞检测 ----
+function isColliding(a, b) {
+  return a.x < b.x + b.w &&
+         a.x + a.w > b.x &&
+         a.y < b.y + b.h &&
+         a.y + a.h > b.y;
+}
+
+function collision() {
+  // 子弹 vs 病毒
+  for (let j = 0; j < spores.length; j++) {
+    const b = spores[j];
+    if (!b.alive) continue;
+    for (let i = 0; i < viruses.length; i++) {
+      const v = viruses[i];
+      if (!v.alive) continue;
+      if (isColliding(b, v)) {
+        b.alive = false;
+        v.hp -= sporeDamage;
+        if (v.hp <= 0) {
+          v.alive = false;
+          killCount++;
+          if (fermentTimer <= 0) atp = Math.min(100, atp + 0.5 * (1 - atp / 100));
+          // 计分：普通 10×HP，快速 15×HP，大型 10×HP
+          if (v.type === 'fast') {
+            glucose += v.maxHp * 15;
+          } else {
+            glucose += v.maxHp * 10;
+          }
+          // GPCR 信号放大：引力波拉拢
+          if (clusterTimer > 0) {
+            const hitX = spores[j].x;
+            const hitY = spores[j].y;
+            for (let k = 0; k < viruses.length; k++) {
+              if (k === i) continue;
+              if (!viruses[k].alive) continue;
+              const dx = hitX - (viruses[k].x + viruses[k].w / 2);
+              const dy = hitY - (viruses[k].y + viruses[k].h / 2);
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < 120 && dist > 0) {
+                const pullStrength = 2;
+                viruses[k].x += (dx / dist) * pullStrength;
+                viruses[k].y += (dy / dist) * pullStrength;
+                viruses[k].hp -= sporeDamage / 60;
+                if (viruses[k].hp <= 0) {
+                  viruses[k].alive = false;
+                  glucose += 1;
+                  killCount++;
+                  if (fermentTimer <= 0) atp = Math.min(100, atp + 0.5 * (1 - atp / 100));
+                  spawnPowerUp(viruses[k].x + viruses[k].w / 2, viruses[k].y + viruses[k].h / 2);
+                }
+              }
+            }
+          }
+          // STE2 链式传染：连锁伤害
+          if (chainCount > 0) {
+            let closestDist = 80;
+            let closestIdx = -1;
+            for (let k = 0; k < viruses.length; k++) {
+              if (k === i) continue;
+              if (!viruses[k].alive) continue;
+              const dx = (viruses[i].x + viruses[i].w / 2) - (viruses[k].x + viruses[k].w / 2);
+              const dy = (viruses[i].y + viruses[i].h / 2) - (viruses[k].y + viruses[k].h / 2);
+              const dist = Math.sqrt(dx * dx + dy * dy);
+              if (dist < closestDist) {
+                closestDist = dist;
+                closestIdx = k;
+              }
+            }
+            if (closestIdx >= 0) {
+              viruses[closestIdx].hp -= sporeDamage * 0.5 * chainCount;
+              if (viruses[closestIdx].hp <= 0) {
+                viruses[closestIdx].alive = false;
+                glucose += 1;
+                killCount++;
+                if (fermentTimer <= 0) atp = Math.min(100, atp + 0.5 * (1 - atp / 100));
+                spawnPowerUp(viruses[closestIdx].x + viruses[closestIdx].w / 2, viruses[closestIdx].y + viruses[closestIdx].h / 2);
+              }
+            }
+          }
+          spawnPowerUp(v.x + v.w / 2, v.y + v.h / 2);
+          spawnKillParticles(v.x + v.w / 2, v.y + v.h / 2);
+        }
+      }
+    }
+  }
+
+  // 病毒 vs 玩家
+  for (const v of viruses) {
+    if (!v.alive) continue;
+    if (isColliding(v, player)) {
+      v.alive = false;
+      spawnKillParticles(v.x + v.w / 2, v.y + v.h / 2);
+      if (!player.invincible) {
+        if (playerShield > 0) {
+          viralLoad += 2.5;
+          playerShield--;
+        } else {
+          viralLoad += 5;
+        }
+        player.invincible = true;
+        player.invincibleTimer = 90;
+        if (viralLoad >= 100) {
+          gameState = 'gameover';
+          if (gameTime > bestTime) bestTime = gameTime;
+          if (isHighScore(glucose)) {
+            pendingNameInput = true;
+            inputName = '';
+          }
+          return;
+        }
+      }
+    }
+  }
+
+  // 病毒 vs 人群
+  for (const v of viruses) {
+    if (!v.alive) continue;
+    if (v.y + v.h >= crowdLineY) {
+      if (crowdShield > 0) {
+        viralLoad += 5;
+        crowdShield--;
+      } else {
+        viralLoad += 10;
+      }
+      v.alive = false;
+      spawnKillParticles(v.x + v.w / 2, crowdLineY);
+      if (viralLoad >= 100) {
+        gameState = 'gameover';
+        if (gameTime > bestTime) bestTime = gameTime;
+        if (isHighScore(glucose)) {
+          pendingNameInput = true;
+          inputName = '';
+        }
+        return;
+      }
+    }
+  }
+
+  // 玩家 vs 道具
+  for (let j = 0; j < powerUps.length; j++) {
+    const p = powerUps[j];
+    if (!p.alive) continue;
+    if (isColliding(player, p)) {
+      // 质粒选择：碰触一个后消除配对道具
+      if (p.linked) {
+        for (let k = 0; k < powerUps.length; k++) {
+          if (k !== j && powerUps[k].pairId === p.pairId) {
+            powerUps[k].alive = false;
+          }
+        }
+      }
+      applyPowerUp(p.type);
+      p.alive = false;
+    }
+  }
+
+  // 乙醇残留物 vs 病毒
+  for (const et of ethanolTrails) {
+    if (et.life <= 0) continue;
+    const etW = et.size * 2;
+    const etH = et.size * 2;
+    const etX = et.x - et.size;
+    const etY = et.y - et.size;
+    for (const v of viruses) {
+      if (!v.alive) continue;
+      if (etX < v.x + v.w && etX + etW > v.x &&
+          etY < v.y + v.h && etY + etH > v.y) {
+        v.hp -= 1 / 60;
+        if (v.hp <= 0) {
+          v.alive = false;
+          killCount++;
+          if (fermentTimer <= 0) atp = Math.min(100, atp + 0.5 * (1 - atp / 100));
+          glucose += v.maxHp * 10;
+          spawnPowerUp(v.x + v.w / 2, v.y + v.h / 2);
+          spawnKillParticles(v.x + v.w / 2, v.y + v.h / 2);
+        }
+      }
+    }
+  }
+}
+
+// ---- HUD ----
+function drawHUD() {
+  // 顶部半透明条
+  const hudGrad = ctx.createLinearGradient(0, 0, 0, 58);
+  hudGrad.addColorStop(0, 'rgba(1, 6, 15, 0.85)');
+  hudGrad.addColorStop(1, 'rgba(1, 6, 15, 0)');
+  ctx.fillStyle = hudGrad;
+  ctx.fillRect(0, 0, W, 58);
+
+  const seconds = Math.floor(gameTime / 60);
+  const minutes = Math.floor(seconds / 60);
+  const sec = seconds % 60;
+  const timeStr = `${minutes}:${sec.toString().padStart(2, '0')}`;
+
+  ctx.fillStyle = '#b0d4f1';
+  ctx.font = '14px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(timeStr, 20, 28);
+
+  ctx.font = '12px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText('代谢时间', 20, 42);
+
+  ctx.textAlign = 'center';
+  ctx.font = '14px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText(`拦截 ${killCount}`, W / 2 - 40, 28);
+  ctx.fillStyle = '#ffd54f';
+  ctx.fillText(`${glucose}`, W / 2 + 50, 28);
+  ctx.fillStyle = '#b0d4f1';
+  ctx.font = '12px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText('拦截 / 葡萄糖', W / 2, 42);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffd54f';
+  ctx.font = 'bold 18px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText(`WAVE ${waveNumber}`, W - 20, 28);
+  ctx.fillStyle = '#b0d4f1';
+  ctx.font = '12px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText('波次', W - 20, 42);
+
+  // ATP 能量条
+  const atpBarX = W - 150;
+  const atpBarY = 46;
+  const atpBarW = 80;
+  const atpBarH = 6;
+  // 标签
+  ctx.fillStyle = '#b0d4f1';
+  ctx.font = '10px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('ATP', atpBarX - 8, atpBarY + 3);
+  // 背景
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.beginPath();
+  ctx.roundRect(atpBarX, atpBarY, atpBarW, atpBarH, 3);
+  ctx.fill();
+  // 填充
+  const atpFillW = Math.min(atpBarW, (atp / 100) * atpBarW);
+  ctx.fillStyle = '#448aff';
+  ctx.beginPath();
+  ctx.roundRect(atpBarX, atpBarY, atpFillW, atpBarH, 3);
+  ctx.fill();
+  // 数值
+  ctx.fillStyle = '#fff';
+  ctx.font = '10px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(Math.floor(atp), atpBarX + atpBarW + 6, atpBarY + 4);
+}
+
+function drawHexagon(cx, cy, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI / 3 * i - Math.PI / 6;
+    const px = cx + Math.cos(angle) * r;
+    const py = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawStatusBar() {
+  const barY = H - 70;
+  const barGrad = ctx.createLinearGradient(0, barY, 0, H);
+  barGrad.addColorStop(0, 'rgba(1, 6, 15, 0)');
+  barGrad.addColorStop(0.3, 'rgba(1, 6, 15, 0.8)');
+  barGrad.addColorStop(1, 'rgba(1, 6, 15, 0.95)');
+  ctx.fillStyle = barGrad;
+  ctx.fillRect(0, barY, W, 70);
+
+  // 护盾状态
+  ctx.textAlign = 'left';
+  if (playerShield > 0) {
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = 'bold 11px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText('酵母卫士+细胞壁 x' + playerShield, 15, barY + 18);
+  } else {
+    ctx.fillStyle = '#b0d4f1';
+    ctx.font = '11px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText('酵母卫士', 15, barY + 18);
+  }
+
+  // 病毒载量进度条
+  const vlBarX = (W - 200) / 2;
+  const vlBarY = barY + 8;
+  const vlBarW = 200;
+  const vlBarH = 14;
+
+  // 标签
+  ctx.fillStyle = '#b0d4f1';
+  ctx.font = '11px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('病毒载量', vlBarX - 10, vlBarY + 11);
+
+  // 背景
+  ctx.fillStyle = 'rgba(255,255,255,0.1)';
+  ctx.beginPath();
+  ctx.roundRect(vlBarX, vlBarY, vlBarW, vlBarH, 7);
+  ctx.fill();
+
+  // 填充色分段
+  let vlColor;
+  if (viralLoad < 30) vlColor = '#66bb6a';
+  else if (viralLoad < 60) vlColor = '#ffd54f';
+  else if (viralLoad < 80) vlColor = '#ff9800';
+  else vlColor = '#ef5350';
+
+  // 脉冲光晕
+  if (viralLoad > 70) {
+    const pulse = Math.sin(Date.now() / 300) * 5 + 10;
+    ctx.shadowColor = '#ef5350';
+    ctx.shadowBlur = pulse;
+  }
+
+  // 填充
+  const fillW = Math.min(vlBarW, (viralLoad / 100) * vlBarW);
+  ctx.fillStyle = vlColor;
+  ctx.beginPath();
+  ctx.roundRect(vlBarX, vlBarY, fillW, vlBarH, 7);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // 百分比数值
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 11px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(viralLoad.toFixed(1) + '%', vlBarX + vlBarW + 10, vlBarY + 11);
+
+  // 道具状态图标
+  let ix = W - 30;
+  const iconSize = 28;
+  if (freezeTimer > 0) {
+    ctx.fillStyle = '#80deea';
+    ctx.beginPath();
+    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.fill();
+    ctx.fillStyle = '#01060f';
+    ctx.font = 'bold 14px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('低', ix - iconSize/2, barY + 22);
+    ctx.fillStyle = '#80deea';
+    ctx.font = '9px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText(Math.ceil(freezeTimer / 60) + 's', ix - iconSize/2, barY + 36);
+    ix -= iconSize + 8;
+  }
+  if (player.invincible) {
+    ctx.fillStyle = '#2196f3';
+    ctx.beginPath();
+    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.fill();
+    ctx.fillStyle = '#01060f';
+    ctx.font = 'bold 14px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('细', ix - iconSize/2, barY + 22);
+    ix -= iconSize + 8;
+  }
+  if (damageCount > 0) {
+    ctx.fillStyle = '#f44336';
+    ctx.beginPath();
+    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.fill();
+    ctx.fillStyle = '#01060f';
+    ctx.font = 'bold 12px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('亲', ix - iconSize/2, barY + 20);
+    ctx.fillStyle = '#fff';
+    ctx.font = '9px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText('x' + damageCount, ix - iconSize/2, barY + 34);
+    ix -= iconSize + 8;
+  }
+  if (multiCount > 0) {
+    ctx.fillStyle = '#ce93d8';
+    ctx.beginPath();
+    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.fill();
+    ctx.fillStyle = '#01060f';
+    ctx.font = 'bold 12px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('多', ix - iconSize/2, barY + 20);
+    ctx.fillStyle = '#fff';
+    ctx.font = '9px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText('x' + multiCount, ix - iconSize/2, barY + 34);
+    ix -= iconSize + 8;
+  }
+  if (rapidCount > 0) {
+    ctx.fillStyle = '#ffeb3b';
+    ctx.beginPath();
+    ctx.roundRect(ix - iconSize, barY + 8, iconSize, iconSize, 6);
+    ctx.fill();
+    ctx.fillStyle = '#01060f';
+    ctx.font = 'bold 12px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('信', ix - iconSize/2, barY + 20);
+    ctx.fillStyle = '#fff';
+    ctx.font = '9px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText('x' + rapidCount, ix - iconSize/2, barY + 34);
+    ix -= iconSize + 8;
+  }
+  // iGEM Layout Strategy: New cooperative powerup icons for GPCR signal amplification and STE2 chain infection
+  if (clusterTimer > 0) {
+    ctx.fillStyle = '#7c4dff';
+    ctx.shadowColor = '#7c4dff';
+    ctx.shadowBlur = 8;
+    drawHexagon(ix - iconSize/2, barY + 22, 12);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#01060f';
+    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('放', ix - iconSize/2, barY + 26);
+    ctx.fillStyle = '#fff';
+    ctx.font = '9px "Microsoft YaHei", sans-serif';
+    ctx.fillText(Math.ceil(clusterTimer / 60) + 's', ix - iconSize/2, barY + 38);
+    ix -= iconSize + 8;
+  }
+  if (chainCount > 0) {
+    ctx.fillStyle = '#ffab00';
+    ctx.shadowColor = '#ffab00';
+    ctx.shadowBlur = 8;
+    drawHexagon(ix - iconSize/2, barY + 22, 12);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#01060f';
+    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('传', ix - iconSize/2, barY + 26);
+    ctx.fillStyle = '#fff';
+    ctx.font = '9px "Microsoft YaHei", sans-serif';
+    ctx.fillText('x' + chainCount, ix - iconSize/2, barY + 38);
+    ix -= iconSize + 8;
+  }
+  // 代谢超频按钮
+  const fermentBtnX = W - 55;
+  const fermentBtnY = H - 45;
+  const fermentBtnW = 40;
+  const fermentBtnH = 40;
+  const isFermentHover = mouseX >= fermentBtnX && mouseX <= fermentBtnX + fermentBtnW &&
+                         mouseY >= fermentBtnY && mouseY <= fermentBtnY + fermentBtnH;
+  const canFerment = fermentCooldown <= 0 && atp >= 25;
+  const btnColor = canFerment ? '#ff9800' : '#555';
+  // 按钮外发光
+  if (canFerment) {
+    ctx.shadowColor = '#ff9800';
+    ctx.shadowBlur = 8 + Math.sin(Date.now() / 500) * 3;
+  }
+  ctx.fillStyle = isFermentHover && canFerment ? '#ffb74d' : btnColor;
+  ctx.strokeStyle = canFerment ? '#ffcc80' : '#444';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(fermentBtnX, fermentBtnY, fermentBtnW, fermentBtnH, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  // 按钮文字
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'center';
+  if (fermentCooldown > 0) {
+    ctx.fillText(Math.ceil(fermentCooldown / 60) + 's', fermentBtnX + fermentBtnW / 2, fermentBtnY + fermentBtnH / 2 + 4);
+  } else {
+    ctx.fillText('发酵', fermentBtnX + fermentBtnW / 2, fermentBtnY + fermentBtnH / 2 + 4);
+  }
+  // 无氧发酵状态
+  if (fermentTimer > 0) {
+    ctx.fillStyle = '#ff9800';
+    ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+    ctx.fillText('无氧发酵 ' + Math.ceil(fermentTimer / 60) + 's', fermentBtnX + fermentBtnW / 2, fermentBtnY - 6);
+  }
+}
+function initGame() {
+  initPlayer();
+  initSpores();
+  initViruses();
+  initCrowd();
+  initPowerUps();
+  initBgParticles();
+  killParticles = [];
+  coughParticles = [];
+  coughTimer = 0;
+  viralLoad = 0;
+  playerShield = 0;
+  atp = 0;
+  fermentTimer = 0;
+  fermentCooldown = 0;
+  ethanolTrails = [];
+  gameTime = 0;
+  killCount = 0;
+  glucose = 0;
+  mutationCount = 0;
+}
+
+function update() {
+  updateBgParticles();
+  updatePlayer();
+  updateSpores();
+  updateViruses();
+  updatePowerUps();
+  updateParticles();
+  if (gameState === 'playing') {
+    viralLoad = Math.max(0, viralLoad - 0.05);
+    if (fermentTimer <= 0) atp = Math.min(100, atp + 0.05 * (1 - atp / 100));
+    if (fermentTimer > 0) fermentTimer--;
+    if (fermentCooldown > 0) fermentCooldown--;
+    // 乙醇残留物生成
+    if (fermentTimer > 0) {
+      ethanolTrails.push({
+        x: player.x + player.w / 2 + (Math.random() - 0.5) * 20,
+        y: player.y + player.h / 2 + (Math.random() - 0.5) * 10,
+        size: 12,
+        life: 180,
+        maxLife: 180,
+      });
+    }
+    // 乙醇残留物更新
+    for (const et of ethanolTrails) {
+      et.life--;
+      et.size *= 0.97;
+    }
+    ethanolTrails = ethanolTrails.filter(et => et.life > 0);
+  }
+  gameTime++;
+}
+
+function drawTouchHints() {
+  if (!('ontouchstart' in window)) return;
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  ctx.fillRect(0, H - 45, W, 45);
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.font = '14px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('拖拽酵母移动', W / 2, H - 20);
+}
+
+function render() {
+  drawBackground();
+
+  drawBackgroundParticles();
+  drawViruses();
+  drawSpores();
+  drawPowerUps();
+  drawParticles();
+  drawEthanolTrails();
+  drawCrowd();
+  updateCoughParticles();
+  drawCoughParticles();
+  drawPlayer();
+  drawHUD();
+  drawStatusBar();
+  drawTouchHints();
+}
+
+function renderGameOver() {
+  // 暗色遮罩
+  ctx.fillStyle = 'rgba(1, 6, 15, 0.88)';
+  ctx.fillRect(0, 0, W, H);
+
+  const seconds = Math.floor(gameTime / 60);
+  const minutes = Math.floor(seconds / 60);
+  const sec = seconds % 60;
+  const timeStr = `${minutes}分${sec}秒`;
+
+  const isNewRecord = gameTime >= bestTime && bestTime > 0;
+
+  // 标题
+  const titleColor = '#ff5252';
+  const titleText = '病毒载量过高';
+  ctx.shadowColor = titleColor;
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = titleColor;
+  ctx.font = 'bold 36px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(titleText, W / 2, 80);
+  ctx.shadowBlur = 0;
+
+  // 分数
+  ctx.fillStyle = '#ffd54f';
+  ctx.font = 'bold 28px "Segoe UI", "PingFang SC", sans-serif';
+  ctx.fillText(`${glucose} 分`, W / 2, 118);
+
+  // 新纪录
+  if (isNewRecord) {
+    ctx.fillStyle = '#ffd54f';
+    ctx.shadowColor = '#ffd54f';
+    ctx.shadowBlur = 15;
+    ctx.font = 'bold 18px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText('新纪录！', W / 2, 145);
+    ctx.shadowBlur = 0;
+  }
+
+  // 姓名输入 (排行榜录入)
+  if (pendingNameInput) {
+    const inputY = 170;
+    ctx.fillStyle = '#ffd54f';
+    ctx.font = 'bold 16px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('恭喜进入排行榜！', W / 2, inputY);
+
+    ctx.fillStyle = '#b0d4f1';
+    ctx.font = '13px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText('输入你的名字后按 Enter 确认', W / 2, inputY + 24);
+
+    // 输入框
+    const inputBoxX = W / 2 - 100;
+    const inputBoxY = inputY + 38;
+    const inputBoxW = 200;
+    const inputBoxH = 40;
+    ctx.fillStyle = 'rgba(0, 229, 255, 0.1)';
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(inputBoxX, inputBoxY, inputBoxW, inputBoxH, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // 输入文字 + 光标
+    cursorBlink++;
+    const showCursor = Math.floor(cursorBlink / 30) % 2 === 0;
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'center';
+    const displayText = inputName + (showCursor ? '|' : '');
+    ctx.fillText(displayText, W / 2, inputBoxY + inputBoxH / 2 + 7);
+
+    ctx.fillStyle = '#5a7a9a';
+    ctx.font = '11px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText('限 8 个字符', W / 2, inputBoxY + inputBoxH + 16);
+    return; // 不显示下方统计和按钮
+  }
+
+  // 统计卡片
+  const cardX = W / 2 - 150;
+  const cardY = 165;
+  const cardW = 300;
+  const cardH = 110;
+  ctx.fillStyle = 'rgba(0, 229, 255, 0.05)';
+  ctx.strokeStyle = 'rgba(0, 229, 255, 0.2)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  const stats = [
+    { label: '存活时间', value: timeStr },
+    { label: '击杀数', value: killCount },
+    { label: '最高波次', value: `Wave ${waveNumber}` },
+  ];
+  stats.forEach((s, i) => {
+    const rowY = cardY + 22 + i * 30;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#5a7a9a';
+    ctx.font = '13px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText(s.label, cardX + 15, rowY);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#b0d4f1';
+    ctx.font = 'bold 15px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.fillText(String(s.value), cardX + cardW - 15, rowY);
+  });
+
+  // 排行榜 (右侧)
+  const lb = loadLeaderboard();
+  if (lb.length > 0) {
+    const lbX = W / 2 + 160;
+    const lbY = 165;
+    ctx.fillStyle = '#5a7a9a';
+    ctx.font = 'bold 13px "Segoe UI", "PingFang SC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('排行榜', lbX + 10, lbY + 18);
+
+    ctx.font = '11px "Segoe UI", "PingFang SC", sans-serif';
+    const show = lb.slice(0, 8);
+    show.forEach((e, i) => {
+      const rowY = lbY + 36 + i * 18;
+      const rank = i + 1;
+      ctx.fillStyle = rank <= 3 ? '#ffd54f' : '#7a8a9a';
+      ctx.fillText(`${rank}.`, lbX + 5, rowY);
+      ctx.fillStyle = '#b0d4f1';
+      ctx.fillText(e.name, lbX + 25, rowY);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillText(e.score, lbX + 140, rowY);
+      ctx.textAlign = 'left';
+    });
+  }
+
+  // 按钮
+  drawButton(W / 2 - 110, 440, 220, 46, '再来一局', '#00e5ff');
+  drawButton(W / 2 - 110, 498, 220, 38, '返回主页', 'rgba(255,255,255,0.2)');
+
+  if (mouseClicked) {
+    if (mouseX >= W / 2 - 110 && mouseX <= W / 2 + 110) {
+      if (mouseY >= 440 && mouseY <= 486) {
+        initGame();
+        gameState = 'playing';
+      } else if (mouseY >= 498 && mouseY <= 536) {
+        gameState = 'start';
+      }
+    }
+    mouseClicked = false;
+  }
+}
+
+// ---- 主循环 ----
+function gameLoop() {
+  // 高分辨率渲染：逻辑坐标 900×600 → 物理像素 1800×1200
+  ctx.save();
+  ctx.scale(SCALE, SCALE);
+
+  if (gameState === 'start') {
+    renderStartScreen();
+  } else if (gameState === 'playing') {
+    update();
+    collision();
+    render();
+  } else if (gameState === 'gameover') {
+    renderGameOver();
+  }
+
+  ctx.restore();
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
