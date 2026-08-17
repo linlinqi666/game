@@ -64,7 +64,7 @@ function createBossEntity(type) {
   else if (type === 'H5N1') { w = Math.round(150 * ENTITY_SCALE); h = Math.round(150 * ENTITY_SCALE); }
   else if (type === 'H1N2') { w = Math.round(130 * ENTITY_SCALE); h = Math.round(130 * ENTITY_SCALE); }
   else if (type === 'H5N6') { w = Math.round(150 * ENTITY_SCALE); h = Math.round(150 * ENTITY_SCALE); }
-  else if (type === 'IAV') { w = Math.round(W); h = 250; } // v493: 巨型弧缘（全屏宽 × 250px 高，固定顶部）
+  else if (type === 'IAV') { w = Math.round(W * 0.88); h = 520; } // v494: 巨型像素风甲流病毒（宽~950 × 高520，占上半屏）
   else { w = Math.round(135 * ENTITY_SCALE); h = Math.round(135 * ENTITY_SCALE); } // H7N9
 
   const b = {
@@ -117,10 +117,10 @@ function createBossEntity(type) {
     b._enraged = false;
     b._sporeSpeedMul = 1.0;
     b._name = '甲流病毒·终末株';
-    b.targetY = 0;   // v493: 固定在屏幕顶部（drawBossIAV 以 apexY=0 绘制）
+    b.targetY = LAYOUT.topHudH + 20;  // v494: HUD 下方 20px，露出完整大病毒
     b.y = -b.h;
     b.speedX = 0;
-    b.speedY = 2.0 * diff.speed;  // v493: 稍慢入场，更庄重
+    b.speedY = 1.5 * diff.speed;  // v494: 缓慢庄重入场
   }
   // v450: Multi-move attack system with combo chains
   b._moves = [];
@@ -184,10 +184,10 @@ function createBossEntity(type) {
   } else if (type === 'IAV') {
     // v487: 终末型甲流·巨型弧缘：弹幕由弧缘多点喷发，伤害 14-22（约为既有 Boss 2-3 倍），半血解锁更密招式、残血解锁全屏倾泻
     b._moves = [
-      { id: 'arcSalvo', name: '弧缘齐射', cooldown: 120, minHp: 0, sporeCount: 14, sporeSpeed: 2.4, damage: 14, pattern: 'fan180', desc: '全屏弧缘弹幕' },
-      { id: 'drift', name: '抗原漂移', cooldown: 200, minHp: 0, sporeCount: 16, sporeSpeed: 2.8, damage: 15, pattern: 'doubleSpiral', desc: '螺旋漂移弹幕' },
-      { id: 'receptorStorm', name: '受体风暴', cooldown: 360, minHp: 0.5, sporeCount: 18, sporeSpeed: 3.2, damage: 18, pattern: 'mixed', desc: '混合弹幕连招（半血解锁）' },
-      { id: 'pandemic', name: '大流行倾泻', cooldown: 480, minHp: 0.25, sporeCount: 24, sporeSpeed: 3.4, damage: 22, pattern: 'topRain', desc: '全屏孢子倾泻（残血解锁）' },
+      { id: 'arcSalvo', name: '弧缘齐射', cooldown: 120, minHp: 0, sporeCount: 14, sporeSpeed: 2.4, damage: 7, pattern: 'fan180', desc: '全屏弧缘弹幕' },
+      { id: 'drift', name: '抗原漂移', cooldown: 200, minHp: 0, sporeCount: 16, sporeSpeed: 2.8, damage: 7, pattern: 'doubleSpiral', desc: '螺旋漂移弹幕' },
+      { id: 'receptorStorm', name: '受体风暴', cooldown: 360, minHp: 0.5, sporeCount: 18, sporeSpeed: 3.2, damage: 9, pattern: 'mixed', desc: '混合弹幕连招（半血解锁）' },
+      { id: 'pandemic', name: '大流行倾泻', cooldown: 480, minHp: 0.25, sporeCount: 24, sporeSpeed: 3.4, damage: 11, pattern: 'topRain', desc: '全屏孢子倾泻（残血解锁）' },
     ];
   }
   // Initialize cooldowns
@@ -363,7 +363,7 @@ function updateMiniBoss() {
     applyEliteBonus(miniBoss._name); // pacing-balance-v2 §2.2：击杀 Mini-Boss 永久写入精英加成
     BONUS_STREAMS += 0.25; // v480: 精英击杀奖励少量弹道成长
     // E2: 精英击杀即时反馈（atp/viralLoad + 金色飘字，音频由音频板块后续接）
-    atp = Math.min(getAtpCap(), atp + 20);
+    atp = Math.min(getAtpCap(), atp + 10);
     viralLoad = Math.max(0, viralLoad - 8); // v484方案B(S5): -15→-8 精英击杀不再秒清载量
     {
       const _et = {
@@ -517,9 +517,12 @@ function executeBossMove(boss, move) {
   currentBossMoveTimer = 90;
   let cx = boss.x + boss.w / 2;
   let cy = boss.y + boss.h / 2;
-  if (boss.type === 'IAV') { // v487: 巨型弧缘——弹幕从弧缘随机点喷发，而非单点
-    cx = boss.x + boss.w * (0.12 + Math.random() * 0.76);
-    cy = boss.y + boss.h * 0.18;
+  if (boss.type === 'IAV') { // v494: 巨型椭圆病毒——弹幕从下半椭圆表面随机点喷发
+    const spawnAngle = Math.PI * (0.15 + Math.random() * 0.7); // 下半圆范围（-135°~+45° 从底部算起）
+    const spawnRx = boss.w / 2;
+    const spawnRy = boss.h / 2;
+    cx = boss.x + spawnRx + Math.cos(spawnAngle) * spawnRx * (0.75 + Math.random() * 0.25);
+    cy = boss.y + spawnRy + Math.sin(spawnAngle) * spawnRy * (0.75 + Math.random() * 0.25);
   }
   // v463.BOSS-REWORK (B9 decoy): 诱饵激活时 Boss 弹改瞄诱饵位置（吸收/免疫玩家受击）
   const _aimTX = decoyTimer > 0 ? decoyX : player.x;
@@ -975,117 +978,224 @@ function tryVictory() {
   }
 }
 
-// v487→v493: 终末型甲流·巨型弧缘渲染（重做：顶部对齐，可见高度~250px，弧形饱满不压扁）
+// P0 perf: IAV Boss 主体/高光渐变缓存（本地坐标，绘制时 translate 复用，避免每帧 createRadialGradient）
+var _iavBodyGradCache = {};
+function _getIAVBodyGrad(enr, rx, ry) {
+  const key = (enr ? 'E' : 'N') + '|' + rx + '|' + ry;
+  let g = _iavBodyGradCache[key];
+  if (!g) {
+    g = ctx.createRadialGradient(-rx * 0.25, -ry * 0.25, 0, 0, 0, rx);
+    if (enr) {
+      g.addColorStop(0, '#F48FB1');
+      g.addColorStop(0.35, '#E91E63');
+      g.addColorStop(0.7, '#AD1457');
+      g.addColorStop(1, '#4A0033');
+    } else {
+      g.addColorStop(0, '#E1BEE7');
+      g.addColorStop(0.35, '#AB47BC');
+      g.addColorStop(0.7, '#6A1B9A');
+      g.addColorStop(1, '#2D0A3E');
+    }
+    _iavBodyGradCache[key] = g;
+  }
+  return g;
+}
+var _iavHlGradCache = {};
+function _getIAVHlGrad(rx, ry) {
+  const key = rx + '|' + ry;
+  let g = _iavHlGradCache[key];
+  if (!g) {
+    g = ctx.createRadialGradient(-rx * 0.4, -ry * 0.4, 0, -rx * 0.4, -ry * 0.4, rx * 0.55);
+    g.addColorStop(0, 'rgba(255,255,255,0.6)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    _iavHlGradCache[key] = g;
+  }
+  return g;
+}
+
+// v494: 终末型甲流·巨型像素风病毒渲染（大圆形病毒体，占上半屏，像素风格）
 function drawBossIAV() {
-  if (!boss || !(boss.alive || boss._deathAnim > 0)) return; // v489 B2.4：退场演出期仍绘制
-  // v493: Boss 固定在屏幕顶部，apexY=0（贴合顶边），可见弧高 ~250px
-  const apexY = 0;                     // 弧顶贴合屏幕顶部
-  const band = 250;                    // 可见弧带高度（用户要求 200-300px，取中值）
-  const cx = W / 2;
-  // v493: 用合理的 R 使弧形饱满——宽 1080×高 250 的圆弧段
-  // 圆弧段公式：R = (W² + 4H²) / (8H)，代入 W=1080 H=250 → R≈708
-  const R = Math.round(((W * W) + (4 * band * band)) / (8 * band));
-  const cyCenter = apexY - R;           // 圆心在屏幕上方 → 可见部分为下凹弧（凸向玩家）
-  const tAnim = gameTime * 0.02;
+  if (!boss || !(boss.alive || boss._deathAnim > 0)) return;
+  const cx = boss.x + boss.w / 2;   // 病毒中心 x
+  const cy = boss.y + boss.h / 2;   // 病毒中心 y
+  const rx = Math.round(boss.w / 2); // 半宽
+  const ry = Math.round(boss.h / 2); // 半高
+  const tAnim = gameTime * 0.015;
   const hpPct = Math.max(0, boss.hp / boss.maxHp);
   const enr = !!boss._enraged;
   const flash = (bossFlashTimer > 0) ? Math.min(0.6, bossFlashTimer / 30) : 0;
   const recCol = (typeof getReceptorColor === 'function') ? getReceptorColor('R_HA') : '#4FC3F7';
+
+  // 像素缩放：所有绘制坐标取整，配合 imageSmoothingEnabled=false 产生像素风
+  const P = (v) => Math.round(v);
+  const pxSz = Math.max(3, Math.round(4 * ENTITY_SCALE)); // 像素块大小
+
   ctx.save();
 
-  // —— 身体：顶弧帽（裁剪到可见弧带） ——
+  // ===== 1. 外膜光晕（脂质包膜外沿模糊辉光） =====
+  const glowPulse = 0.08 + Math.sin(tAnim * 1.5) * 0.03;
   ctx.save();
+  ctx.globalAlpha = enr ? 0.18 : 0.12;
+  ctx.fillStyle = enr ? '#FF4081' : '#9C27B0';
   ctx.beginPath();
-  ctx.rect(0, apexY - 10, W, band + 20);  // v493: 紧贴顶部，高度~250px
-  ctx.clip();
-  const grad = ctx.createLinearGradient(0, apexY, 0, apexY + band);
-  if (enr) {
-    grad.addColorStop(0, '#F8BBD0');
-    grad.addColorStop(0.4, '#C2185B');
-    grad.addColorStop(1, '#4A0033');
-  } else {
-    grad.addColorStop(0, '#E1BEE7');
-    grad.addColorStop(0.4, '#8E24AA');
-    grad.addColorStop(1, '#3A1078');
+  ctx.ellipse(cx, cy, rx + 20, ry + 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // ===== 2. 病毒主体（椭球体，像素风渐变填充） =====
+  // 分层绘制：底层暗 → 中层主色 → 顶层高光，模拟体积感
+  // P0 perf: body 渐变按 (enr, rx, ry) 缓存为本地坐标，绘制时 translate(cx,cy) 复用，避免每帧 createRadialGradient
+  const bodyGrad = _getIAVBodyGrad(enr, rx, ry);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // ===== 3. 脂质双层膜纹理（内圈暗环，模拟膜厚度） =====
+  ctx.save();
+  ctx.globalAlpha = 0.25;
+  ctx.strokeStyle = enr ? '#880E4F' : '#311B92';
+  ctx.lineWidth = Math.max(4, Math.round(10 * ENTITY_SCALE));
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx - Math.round(12 * ENTITY_SCALE), ry - Math.round(10 * ENTITY_SCALE), 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // ===== 4. 内部基因组核心（深色椭圆，偏中心下——病毒遗传物质） =====
+  ctx.save();
+  const coreScale = 0.52 + Math.sin(tAnim * 0.8) * 0.03; // 微呼吸
+  ctx.globalAlpha = 0.45;
+  const coreGrad = ctx.createRadialGradient(cx, cy + ry * 0.12, 0, cx, cy + ry * 0.12, ry * coreScale);
+  coreGrad.addColorStop(0, enr ? '#FFCDD2' : '#CE93D8');
+  coreGrad.addColorStop(0.5, enr ? '#C2185B' : '#7B1FA2');
+  coreGrad.addColorStop(1, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + ry * 0.12, rx * coreScale * 0.75, ry * coreScale * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // ===== 5. 表面糖蛋白棘突（HA/NA —— 像素风密集分布） =====
+  ctx.save();
+  const spikeRows = 14; // 棘突圈数
+  for (let row = 1; row <= spikeRows; row++) {
+    const ratio = row / spikeRows; // 0~1 从中心向外
+    // 椭圆参数方程上的点
+    const angleStep = 0.12; // 角度步长（弧度）
+    for (let a = 0; a < Math.PI * 2; a += angleStep) {
+      // 椭圆边界上的基础点
+      const baseX = cx + Math.cos(a) * rx * ratio;
+      const baseY = cy + Math.sin(a) * ry * ratio;
+      // 只在可见外围区域画棘突（内部太密不需要）
+      if (ratio < 0.55) continue;
+      // 棘突长度随位置变化（极地区稍短）
+      const lenVariation = 0.7 + Math.sin(a * 6 + tAnim) * 0.3;
+      const spikeLen = Math.max(6, Math.round((14 + Math.sin(row * 2.3 + a * 3) * 6) * ENTITY_SCALE * lenVariation));
+      const spikeWobble = Math.sin(tAnim * 2.5 + row * 1.7 + a * 5) * 2;
+      // 棘突方向：从椭圆中心向外辐射
+      const dx = baseX - cx;
+      const dy = baseY - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const nx = dx / dist, ny = dy / dist;
+      // 棒端点（向外延伸）
+      const tipX = baseX + nx * (spikeLen + spikeWobble);
+      const tipY = baseY + ny * (spikeLen + spikeWobble);
+
+      // 棒身（像素线段）
+      const isHA = (Math.floor(a * 10 + row) % 3 === 0); // 约 1/3 是 HA（受体色），其余 NA
+      ctx.strokeStyle = isHA ? recCol : (enr ? '#F48FB1' : '#BA68C8');
+      ctx.lineWidth = Math.max(2, Math.round(3 * ENTITY_SCALE));
+      ctx.lineCap = 'square'; // 像素方头
+      ctx.beginPath();
+      ctx.moveTo(P(baseX), P(baseY));
+      ctx.lineTo(P(tipX), P(tipY));
+      ctx.stroke();
+
+      // 棒头（小球——像素圆）
+      const headR = Math.max(3, Math.round((spikeLen * 0.42) * ENTITY_SCALE));
+      ctx.fillStyle = isHA ? recCol : (enr ? '#F8BBD0' : '#E1BEE7');
+      ctx.beginPath();
+      ctx.arc(P(tipX), P(tipY), headR, 0, Math.PI * 2);
+      ctx.fill();
+      // HA 头额外描边强调
+      if (isHA) {
+        ctx.globalAlpha = 0.6;
+        ctx.strokeStyle = recCol;
+        ctx.lineWidth = Math.max(1, Math.round(1.5 * ENTITY_SCALE));
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
   }
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(cx, cyCenter, R, 0, Math.PI * 2);
-  ctx.fill();
-  // 内层暗影（体积感）
-  ctx.fillStyle = 'rgba(20,0,40,0.35)';
-  ctx.beginPath();
-  ctx.arc(cx, cyCenter, R - Math.round(26 * ENTITY_SCALE), 0, Math.PI * 2);
-  ctx.fill();
   ctx.restore();
 
-  // —— HA 受体双层色环（沿下凹弧的底部弧段） ——
+  // ===== 6. M2 离子通道（表面小孔点，随机分布） =====
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = recCol;
-  ctx.globalAlpha = 0.55;
-  ctx.lineWidth = Math.max(3, Math.round(6 * ENTITY_SCALE));
-  ctx.beginPath();
-  ctx.arc(cx, cyCenter, R, Math.PI * 0.25, Math.PI * 0.75);  // v491: 下凹弧底部中心段
-  ctx.stroke();
-  ctx.globalAlpha = 0.28;
-  ctx.lineWidth = Math.max(2, Math.round(3 * ENTITY_SCALE));
-  ctx.beginPath();
-  ctx.arc(cx, cyCenter, R - Math.round(10 * ENTITY_SCALE), Math.PI * 0.25, Math.PI * 0.75);
-  ctx.stroke();
+  // 用固定种子伪随机保证帧间稳定
+  const m2Seed = 12345;
+  for (let i = 0; i < 28; i++) {
+    const ang = ((m2Seed * (i + 1) * 7919) % 1000) / 1000 * Math.PI * 2;
+    const distRatio = 0.58 + (((m2Seed * (i + 1) * 3571) % 1000) / 1000) * 0.32;
+    const mx = cx + Math.cos(ang) * rx * distRatio;
+    const my = cy + Math.sin(ang) * ry * distRatio;
+    const mr = Math.max(2, Math.round((2.5 + (i % 3)) * ENTITY_SCALE));
+    ctx.globalAlpha = 0.35 + Math.sin(tAnim + i) * 0.1;
+    ctx.fillStyle = enr ? '#FFAB91' : '#B39DDB';
+    ctx.fillRect(P(mx - mr), P(my - mr), mr * 2, mr * 2);
+  }
   ctx.restore();
 
-  // —— 表面糖蛋白棘突（HA/NA knob），沿下凹弧密布 ——
+  // ===== 7. 高光反射（左上角弧形高光，增加立体感） =====
+  // P0 perf: 高光为静态白色渐变，按 (rx, ry) 缓存为本地坐标，translate(cx,cy) 复用；脉动用 globalAlpha
   ctx.save();
-  const step = Math.max(16, Math.round(32 * ENTITY_SCALE));
-  for (let x = step; x < W; x += step) {
-    const dx = x - cx;
-    const inside = R * R - dx * dx;
-    if (inside <= 0) continue;
-    const yEdge = cyCenter + Math.sqrt(inside);   // v493: 圆心在上方 → 取下半圆（弧凸向玩家）
-    if (yEdge < apexY || yEdge > apexY + band + 10) continue;  // v493: 限制在可见弧带内
-    const wob = Math.sin(tAnim * 2 + x * 0.05) * 3;
-    const spikeR = Math.max(3, Math.round((5 + Math.sin(x * 0.13) * 1.5) * ENTITY_SCALE));
-    ctx.strokeStyle = enr ? '#F48FB1' : '#CE93D8';
-    ctx.lineWidth = Math.max(2, Math.round(3 * ENTITY_SCALE));
+  ctx.globalAlpha = 0.18 + Math.sin(tAnim * 1.2) * 0.05;
+  const hlGrad = _getIAVHlGrad(rx, ry);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = hlGrad;
+  ctx.beginPath();
+  ctx.ellipse(-rx * 0.28, -ry * 0.32, rx * 0.45, ry * 0.38, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.restore();
+
+  // ===== 8. 低血脉动威胁光晕（HP ≤ 50% 时） =====
+  if (hpPct <= 0.5) {
+    const threatPulse = 0.15 + Math.sin(tAnim * 4) * 0.1;
+    ctx.save();
+    ctx.globalAlpha = threatPulse;
+    ctx.fillStyle = enr ? '#FF1744' : '#CE93D8';
     ctx.beginPath();
-    ctx.moveTo(x, yEdge - 2);                          // v491: 棘突向下指（向玩家）
-    ctx.lineTo(x, yEdge + spikeR + 4 + wob);
-    ctx.stroke();
-    ctx.fillStyle = enr ? '#F8BBD0' : '#E1BEE7';
-    ctx.beginPath();
-    ctx.arc(x, yEdge + spikeR + 4 + wob, spikeR, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx * 1.08, ry * 1.06, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = recCol;
-    ctx.globalAlpha = 0.8;
-    ctx.lineWidth = Math.max(1, Math.round(1.5 * ENTITY_SCALE));
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
-  ctx.restore();
 
-  // —— 受击闪白叠层 ——
+  // ===== 9. 受击闪白叠层 =====
   if (flash > 0) {
     ctx.save();
     ctx.globalAlpha = flash;
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.rect(0, apexY - 10, W, band + 20);  // v493: 同裁剪区域
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  // —— 低血脉动威胁光晕 ——
-  if (hpPct <= 0.5) {
-    const pulse = 0.22 + Math.sin(tAnim * 4) * 0.12;
-    ctx.save();
-    ctx.globalAlpha = pulse;
-    ctx.fillStyle = enr ? '#FF5252' : '#CE93D8';
-    ctx.beginPath();
-    ctx.arc(cx, apexY + band * 0.4, W * 0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
+  // ===== 10. 边缘像素描边（增强轮廓清晰度） =====
+  ctx.save();
+  ctx.globalAlpha = enr ? 0.5 : 0.35;
+  ctx.strokeStyle = enr ? '#FCE4EC' : '#D1C4E9';
+  ctx.lineWidth = Math.max(2, Math.round(3 * ENTITY_SCALE));
+  ctx.setLineDash([pxSz * 2, pxSz]); // 像素虚线效果
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
 
   ctx.restore();
 }

@@ -641,41 +641,42 @@ var ARCHETYPE_LABELS = {
 
 var GENE_CONFIG = {
   // ===== 攻击基因 (Attack) - 红色 #E57373 =====
-  A1: { id: 'A1', name: t('gene.A1.name'), en: t('gene.A1.name_en'), slot: 'attack', rarity: 'common', desc: t('gene.A1.desc'), bioDesc: t('gene.A1.bio'), baseParams: { splitChance: 0.25, splitDamage: 0.5 }, lv2Params: { splitChance: 0.35, splitDamage: 0.5 }, color: '#E57373' },
-  A2: { id: 'A2', name: t('gene.A2.name'), en: t('gene.A2.name_en'), slot: 'attack', rarity: 'rare', desc: t('gene.A2.desc'), bioDesc: t('gene.A2.bio'), baseParams: { ignoreResist: 0.2, pierceCount: 2 }, lv2Params: { ignoreResist: 0.35, pierceCount: 3 }, color: '#E57373' },
-  A3: { id: 'A3', name: t('gene.A3.name'), en: t('gene.A3.name_en'), slot: 'attack', rarity: 'common', desc: t('gene.A3.desc'), bioDesc: t('gene.A3.bio'), baseParams: { explosionRange: 80, explosionDamage: 0.3 }, lv2Params: { explosionRange: 120, explosionDamage: 0.5 }, color: '#E57373' },
-  A4: { id: 'A4', name: t('gene.A4.name'), en: t('gene.A4.name_en'), slot: 'attack', rarity: 'rare', desc: t('gene.A4.desc'), bioDesc: t('gene.A4.bio'), baseParams: { trackAngle: 8, trackRange: 200 }, lv2Params: { trackAngle: 15, trackRange: 300 }, color: '#E57373' },
-  A5: { id: 'A5', name: t('gene.A5.name'), en: t('gene.A5.name_en'), slot: 'attack', rarity: 'epic', desc: t('gene.A5.desc'), bioDesc: t('gene.A5.bio'), baseParams: { toxinDps: 0.5, toxinMaxStack: 5, burstDamage: 3 }, lv2Params: { toxinDps: 0.45, toxinMaxStack: 5, burstDamage: 3 }, color: '#E57373' },
-  A6: { id: 'A6', name: t('gene.A6.name'), en: t('gene.A6.name_en'), slot: 'attack', rarity: 'legendary', desc: t('gene.A6.desc'), bioDesc: t('gene.A6.bio'), baseParams: { extraSpores: 3, lockRange: 300 }, lv2Params: { extraSpores: 4, lockRange: 400 }, color: '#E57373' },
+  // buffHint: v497 通俗化提示 —— 用玩家能看懂的语言说明该基因强化了哪些方面
+  A1: { id: 'A1', name: t('gene.A1.name'), en: t('gene.A1.name_en'), slot: 'attack', rarity: 'common', desc: t('gene.A1.desc'), bioDesc: t('gene.A1.bio'), baseParams: { splitChance: 0.25, splitDamage: 0.5 }, lv2Params: { splitChance: 0.35, splitDamage: 0.5 }, color: '#E57373', buffHint: '🔥 孢子命中时25%概率分裂成2颗小孢子，覆盖更多敌人' },
+  A2: { id: 'A2', name: t('gene.A2.name'), en: t('gene.A2.name_en'), slot: 'attack', rarity: 'rare', desc: t('gene.A2.desc'), bioDesc: t('gene.A2.bio'), baseParams: { ignoreResist: 0.2, pierceCount: 2 }, lv2Params: { ignoreResist: 0.35, pierceCount: 3 }, color: '#E57373', buffHint: '🔥 孢子可穿透最多2-3个敌人，并无视部分防御减伤' },
+  A3: { id: 'A3', name: t('gene.A3.name'), en: t('gene.A3.name_en'), slot: 'attack', rarity: 'common', desc: t('gene.A3.desc'), bioDesc: t('gene.A3.bio'), baseParams: { explosionRange: 80, explosionDamage: 0.3 }, lv2Params: { explosionRange: 120, explosionDamage: 0.5 }, color: '#E57373', buffHint: '🔥 孢子命中后产生范围爆炸，同时伤害周围多个敌人' },
+  A4: { id: 'A4', name: t('gene.A4.name'), en: t('gene.A4.name_en'), slot: 'attack', rarity: 'rare', desc: t('gene.A4.desc'), bioDesc: t('gene.A4.bio'), baseParams: { trackAngle: 8, trackRange: 200 }, lv2Params: { trackAngle: 15, trackRange: 300 }, color: '#E57373', buffHint: '🔥 孢子会自动追踪转向附近的敌人，更容易打中移动目标' },
+  A5: { id: 'A5', name: t('gene.A5.name'), en: t('gene.A5.name_en'), slot: 'attack', rarity: 'epic', desc: t('gene.A5.desc'), bioDesc: t('gene.A5.bio'), baseParams: { toxinDps: 0.5, toxinMaxStack: 5, burstDamage: 3 }, lv2Params: { toxinDps: 0.45, toxinMaxStack: 5, burstDamage: 3 }, color: '#E57373', buffHint: '🔥 命中叠加毒素层数，叠满5层爆发大量伤害（对Boss额外有效）' },
+  A6: { id: 'A6', name: t('gene.A6.name'), en: t('gene.A6.name_en'), slot: 'attack', rarity: 'legendary', desc: t('gene.A6.desc'), bioDesc: t('gene.A6.bio'), baseParams: { extraSpores: 3, lockRange: 300 }, lv2Params: { extraSpores: 4, lockRange: 400 }, color: '#E57373', buffHint: '🔥 额外发射3-4个自动索敌的辅助孢子，大幅提升火力覆盖' },
   // ===== v460: 甲流亲和（攻击系，享受甲流权重倾斜） =====
-  A7: { id: 'A7', name: t('gene.A7.name'), en: t('gene.A7.name_en'), slot: 'attack', rarity: 'rare', desc: t('gene.A7.desc'), bioDesc: t('gene.A7.bio'), baseParams: { killGtpBonus: 0.2, influenzaGeneWeightMul: 1.5 }, lv2Params: { killGtpBonus: 0.35, influenzaGeneWeightMul: 1.8 }, color: '#E57373' },
+  A7: { id: 'A7', name: t('gene.A7.name'), en: t('gene.A7.name_en'), slot: 'attack', rarity: 'rare', desc: t('gene.A7.desc'), bioDesc: t('gene.A7.bio'), baseParams: { killGtpBonus: 0.2, influenzaGeneWeightMul: 1.5 }, lv2Params: { killGtpBonus: 0.35, influenzaGeneWeightMul: 1.8 }, color: '#E57373', buffHint: '🔥 击杀甲流病毒获得更多GTP奖励，提高甲流基因掉落概率' },
   // ===== 防御基因 (Defense) - 绿色 #66BB6A =====
-  D1: { id: 'D1', name: t('gene.D1.name'), en: t('gene.D1.name_en'), slot: 'defense', rarity: 'common', desc: t('gene.D1.desc'), bioDesc: t('gene.D1.bio'), baseParams: { damageReduce: 0.4 }, lv2Params: { damageReduce: 0.55 }, color: '#66BB6A' },
-  D2: { id: 'D2', name: t('gene.D2.name'), en: t('gene.D2.name_en'), slot: 'defense', rarity: 'rare', desc: t('gene.D2.desc'), bioDesc: t('gene.D2.bio'), baseParams: { decayBoost: 3.5, highLoadResist: 0.25 }, lv2Params: { decayBoost: 5.0, highLoadResist: 0.35 }, color: '#66BB6A' },
-  D3: { id: 'D3', name: t('gene.D3.name'), en: t('gene.D3.name_en'), slot: 'defense', rarity: 'common', desc: t('gene.D3.desc'), bioDesc: t('gene.D3.bio'), baseParams: { collisionReduce: 0.65, pierceReduce: 0.5 }, lv2Params: { collisionReduce: 0.85, pierceReduce: 0.65 }, color: '#66BB6A' },
-  D4: { id: 'D4', name: t('gene.D4.name'), en: t('gene.D4.name_en'), slot: 'defense', rarity: 'rare', desc: t('gene.D4.desc'), bioDesc: t('gene.D4.bio'), baseParams: { speedBoost: 0.4, slowResist: 0.7 }, lv2Params: { speedBoost: 0.55, slowResist: 0.85 }, color: '#66BB6A' },
-  D5: { id: 'D5', name: t('gene.D5.name'), en: t('gene.D5.name_en'), slot: 'defense', rarity: 'epic', desc: t('gene.D5.desc'), bioDesc: t('gene.D5.bio'), baseParams: { clearPercent: 0.15, clearInterval: 300, debuffReduce: 0.5 }, lv2Params: { clearPercent: 0.22, clearInterval: 300, debuffReduce: 0.65 }, color: '#66BB6A' },
+  D1: { id: 'D1', name: t('gene.D1.name'), en: t('gene.D1.name_en'), slot: 'defense', rarity: 'common', desc: t('gene.D1.desc'), bioDesc: t('gene.D1.bio'), baseParams: { damageReduce: 0.4 }, lv2Params: { damageReduce: 0.55 }, color: '#66BB6A', buffHint: '🛡 受到的伤害减少40%-55%，生存能力显著提升' },
+  D2: { id: 'D2', name: t('gene.D2.name'), en: t('gene.D2.name_en'), slot: 'defense', rarity: 'rare', desc: t('gene.D2.desc'), bioDesc: t('gene.D2.bio'), baseParams: { decayBoost: 3.5, highLoadResist: 0.25 }, lv2Params: { decayBoost: 5.0, highLoadResist: 0.35 }, color: '#66BB6A', buffHint: '🛡 病毒载量自然衰减速度×3.5~5，高载量时额外抗性+25%' },
+  D3: { id: 'D3', name: t('gene.D3.name'), en: t('gene.D3.name_en'), slot: 'defense', rarity: 'common', desc: t('gene.D3.desc'), bioDesc: t('gene.D3.bio'), baseParams: { collisionReduce: 0.65, pierceReduce: 0.5 }, lv2Params: { collisionReduce: 0.85, pierceReduce: 0.65 }, color: '#66BB6A', buffHint: '🛡 碰撞伤害减免65%-85%，穿透伤害也大幅减少' },
+  D4: { id: 'D4', name: t('gene.D4.name'), en: t('gene.D4.name_en'), slot: 'defense', rarity: 'rare', desc: t('gene.D4.desc'), bioDesc: t('gene.D4.bio'), baseParams: { speedBoost: 0.4, slowResist: 0.7 }, lv2Params: { speedBoost: 0.55, slowResist: 0.85 }, color: '#66BB6A', buffHint: '🛡 移动速度+40%~55%，减速效果持续时间缩短70%~85%' },
+  D5: { id: 'D5', name: t('gene.D5.name'), en: t('gene.D5.name_en'), slot: 'defense', rarity: 'epic', desc: t('gene.D5.desc'), bioDesc: t('gene.D5.bio'), baseParams: { clearPercent: 0.15, clearInterval: 300, debuffReduce: 0.5 }, lv2Params: { clearPercent: 0.22, clearInterval: 300, debuffReduce: 0.65 }, color: '#66BB6A', buffHint: '🛡 每5秒自动清除15%-22%病毒载量，负面状态时间减半' },
   // ===== 通用基因 (Utility) - 橙色 #FFA726 =====
-  U1: { id: 'U1', name: t('gene.U1.name'), en: t('gene.U1.name_en'), slot: 'utility', rarity: 'epic', desc: t('gene.U1.desc'), bioDesc: t('gene.U1.bio'), baseParams: { triggerBonus: 0.3, speedBonus: 0.35 }, lv2Params: { triggerBonus: 0.45, speedBonus: 0.5 }, color: '#FFA726' },
-  U2: { id: 'U2', name: t('gene.U2.name'), en: t('gene.U2.name_en'), slot: 'utility', rarity: 'rare', desc: t('gene.U2.desc'), bioDesc: t('gene.U2.bio'), baseParams: { atpRegen: 1.0, atpKillBonus: 0.6 }, lv2Params: { atpRegen: 2.0, atpKillBonus: 1.0 }, color: '#FFA726' },
-  U3: { id: 'U3', name: t('gene.U3.name'), en: t('gene.U3.name_en'), slot: 'utility', rarity: 'rare', desc: t('gene.U3.desc'), bioDesc: t('gene.U3.bio'), baseParams: { glucoseBonus: 1.0, glucoseEffect: 0.5 }, lv2Params: { glucoseBonus: 2.0, glucoseEffect: 0.7 }, color: '#FFA726' },
-  U4: { id: 'U4', name: t('gene.U4.name'), en: t('gene.U4.name_en'), slot: 'utility', rarity: 'epic', desc: t('gene.U4.desc'), bioDesc: t('gene.U4.bio'), baseParams: { fermentDuration: 0.8, fermentCooldown: 0.5 }, lv2Params: { fermentDuration: 1.5, fermentCooldown: 0.6 }, color: '#FFA726' },
+  U1: { id: 'U1', name: t('gene.U1.name'), en: t('gene.U1.name_en'), slot: 'utility', rarity: 'epic', desc: t('gene.U1.desc'), bioDesc: t('gene.U1.bio'), baseParams: { triggerBonus: 0.3, speedBonus: 0.35 }, lv2Params: { triggerBonus: 0.45, speedBonus: 0.5 }, color: '#FFA726', buffHint: '⚡ 攻击基因触发概率+30%~45%，孢子飞行速度+35%~50%' },
+  U2: { id: 'U2', name: t('gene.U2.name'), en: t('gene.U2.name_en'), slot: 'utility', rarity: 'rare', desc: t('gene.U2.desc'), bioDesc: t('gene.U2.bio'), baseParams: { atpRegen: 1.0, atpKillBonus: 0.6 }, lv2Params: { atpRegen: 2.0, atpKillBonus: 1.0 }, color: '#FFA726', buffHint: '⚡ GTP自然恢复翻倍，击杀病毒GTP奖励+60%~100%' },
+  U3: { id: 'U3', name: t('gene.U3.name'), en: t('gene.U3.name_en'), slot: 'utility', rarity: 'rare', desc: t('gene.U3.desc'), bioDesc: t('gene.U3.bio'), baseParams: { glucoseBonus: 1.0, glucoseEffect: 0.5 }, lv2Params: { glucoseBonus: 2.0, glucoseEffect: 0.7 }, color: '#FFA726', buffHint: '⚡ 荧光信号获取量翻倍，属性加成效果提升50%~70%' },
+  U4: { id: 'U4', name: t('gene.U4.name'), en: t('gene.U4.name_en'), slot: 'utility', rarity: 'epic', desc: t('gene.U4.desc'), bioDesc: t('gene.U4.bio'), baseParams: { fermentDuration: 0.8, fermentCooldown: 0.5 }, lv2Params: { fermentDuration: 1.5, fermentCooldown: 0.6 }, color: '#FFA726', buffHint: '⚡ 大招持续时间+80%~150%，冷却时间减半' },
   // ===== 续航基因 (Sustain) - 青色 #26C6DA =====
-  H1: { id: 'H1', name: t('gene.H1.name'), en: t('gene.H1.name_en'), slot: 'sustain', rarity: 'epic', desc: t('gene.H1.desc'), bioDesc: t('gene.H1.bio'), baseParams: { threshold: 0.5, clearAmount: 0.4, cooldown: 2400 }, lv2Params: { threshold: 0.45, clearAmount: 0.5, cooldown: 1800 }, color: '#26C6DA' },
-  H2: { id: 'H2', name: t('gene.H2.name'), en: t('gene.H2.name_en'), slot: 'sustain', rarity: 'epic', desc: t('gene.H2.desc'), bioDesc: t('gene.H2.bio'), baseParams: { debuffReduce: 0.6, maxResist: 0.4 }, lv2Params: { debuffReduce: 0.75, maxResist: 0.55 }, color: '#26C6DA' },
-  H3: { id: 'H3', name: t('gene.H3.name'), en: t('gene.H3.name_en'), slot: 'sustain', rarity: 'legendary', desc: t('gene.H3.desc'), bioDesc: t('gene.H3.bio'), baseParams: { perGuardianBuff: 0.1, retentionTime: 900 }, lv2Params: { perGuardianBuff: 0.15, retentionTime: 1200 }, color: '#26C6DA' },
-  H4: { id: 'H4', name: t('gene.H4.name'), en: t('gene.H4.name_en'), slot: 'sustain', rarity: 'epic', desc: t('gene.H4.desc'), bioDesc: t('gene.H4.bio'), baseParams: { barrierHp: 2, regenTime: 540 }, lv2Params: { barrierHp: 4, regenTime: 360 }, color: '#26C6DA' },
+  H1: { id: 'H1', name: t('gene.H1.name'), en: t('gene.H1.name_en'), slot: 'sustain', rarity: 'epic', desc: t('gene.H1.desc'), bioDesc: t('gene.H1.bio'), baseParams: { threshold: 0.5, clearAmount: 0.4, cooldown: 2400 }, lv2Params: { threshold: 0.45, clearAmount: 0.5, cooldown: 1800 }, color: '#26C6DA', buffHint: '💚 病毒载量超过50%时自动清除40%，每30-40秒触发一次' },
+  H2: { id: 'H2', name: t('gene.H2.name'), en: t('gene.H2.name_en'), slot: 'sustain', rarity: 'epic', desc: t('gene.H2.desc'), bioDesc: t('gene.H2.bio'), baseParams: { debuffReduce: 0.6, maxResist: 0.4 }, lv2Params: { debuffReduce: 0.75, maxResist: 0.55 }, color: '#26C6DA', buffHint: '💚 所有负面状态时间缩短60%-75%，高载量时最高再减40%' },
+  H3: { id: 'H3', name: t('gene.H3.name'), en: t('gene.H3.name_en'), slot: 'sustain', rarity: 'legendary', desc: t('gene.H3.desc'), bioDesc: t('gene.H3.bio'), baseParams: { perGuardianBuff: 0.1, retentionTime: 900 }, lv2Params: { perGuardianBuff: 0.15, retentionTime: 1200 }, color: '#26C6DA', buffHint: '💚 每个存活检测单元提供10%-15%强度加成，损失后保留15秒' },
+  H4: { id: 'H4', name: t('gene.H4.name'), en: t('gene.H4.name_en'), slot: 'sustain', rarity: 'epic', desc: t('gene.H4.desc'), bioDesc: t('gene.H4.bio'), baseParams: { barrierHp: 2, regenTime: 540 }, lv2Params: { barrierHp: 4, regenTime: 360 }, color: '#26C6DA', buffHint: '💚 底部生成生物膜屏障(2-4HP)，吸收碰撞伤害，被破后9秒再生' },
   // ===== 控场基因 (Control) - 紫色 #AB47BC =====
-  C1: { id: 'C1', name: t('gene.C1.name'), en: t('gene.C1.name_en'), slot: 'control', rarity: 'rare', desc: t('gene.C1.desc'), bioDesc: t('gene.C1.bio'), baseParams: { freezeChance: 0.3, slowAmount: 0.75, freezeStack: 3 }, lv2Params: { freezeChance: 0.4, slowAmount: 0.85, freezeStack: 3 }, color: '#AB47BC' },
-  C2: { id: 'C2', name: t('gene.C2.name'), en: t('gene.C2.name_en'), slot: 'control', rarity: 'epic', desc: t('gene.C2.desc'), bioDesc: t('gene.C2.bio'), baseParams: { maxSlow: 0.5, fusionWeaken: 0.75 }, lv2Params: { maxSlow: 0.6, fusionWeaken: 0.9 }, color: '#AB47BC' },
-  C3: { id: 'C3', name: t('gene.C3.name'), en: t('gene.C3.name_en'), slot: 'control', rarity: 'epic', desc: t('gene.C3.desc'), bioDesc: t('gene.C3.bio'), baseParams: { adhereChance: 0.35, adhereDuration: 180, bossIntervalUp: 0.5 }, lv2Params: { adhereChance: 0.5, adhereDuration: 240, bossIntervalUp: 0.65 }, color: '#AB47BC' },
-  C4: { id: 'C4', name: t('gene.C4.name'), en: t('gene.C4.name_en'), slot: 'control', rarity: 'rare', desc: t('gene.C4.desc'), bioDesc: t('gene.C4.bio'), baseParams: { dashCooldown: 300, dashDistance: 220, accuracyBuff: 0.5 }, lv2Params: { dashCooldown: 200, dashDistance: 300, accuracyBuff: 0.7 }, color: '#AB47BC' },
+  C1: { id: 'C1', name: t('gene.C1.name'), en: t('gene.C1.name_en'), slot: 'control', rarity: 'rare', desc: t('gene.C1.desc'), bioDesc: t('gene.C1.bio'), baseParams: { freezeChance: 0.3, slowAmount: 0.75, freezeStack: 3 }, lv2Params: { freezeChance: 0.4, slowAmount: 0.85, freezeStack: 3 }, color: '#AB47BC', buffHint: '❄ 30%-40%概率冻结敌人2秒，叠加3层后永久冻结' },
+  C2: { id: 'C2', name: t('gene.C2.name'), en: t('gene.C2.name_en'), slot: 'control', rarity: 'epic', desc: t('gene.C2.desc'), bioDesc: t('gene.C2.bio'), baseParams: { maxSlow: 0.5, fusionWeaken: 0.75 }, lv2Params: { maxSlow: 0.6, fusionWeaken: 0.9 }, color: '#AB47BC', buffHint: '❄ 场上敌人越多减速越强（最高50%-60%），削弱融合机制' },
+  C3: { id: 'C3', name: t('gene.C3.name'), en: t('gene.C3.name_en'), slot: 'control', rarity: 'epic', desc: t('gene.C3.desc'), bioDesc: t('gene.C3.bio'), baseParams: { adhereChance: 0.35, adhereDuration: 180, bossIntervalUp: 0.5 }, lv2Params: { adhereChance: 0.5, adhereDuration: 240, bossIntervalUp: 0.65 }, color: '#AB47BC', buffHint: '❄ 35%-50%概率黏住敌人3-4秒，Boss攻击间隔延长50%-65%' },
+  C4: { id: 'C4', name: t('gene.C4.name'), en: t('gene.C4.name_en'), slot: 'control', rarity: 'rare', desc: t('gene.C4.desc'), bioDesc: t('gene.C4.bio'), baseParams: { dashCooldown: 300, dashDistance: 220, accuracyBuff: 0.5 }, lv2Params: { dashCooldown: 200, dashDistance: 300, accuracyBuff: 0.7 }, color: '#AB47BC', buffHint: '❄ 主动闪避（冷却5秒），闪避后精度+50%持续2秒' },
   // ===== 特殊基因 (Special) - 金色 #C9A66B =====
-  S1: { id: 'S1', name: t('gene.S1.name'), en: t('gene.S1.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S1.desc'), bioDesc: t('gene.S1.bio'), baseParams: { shieldActive: true, splashActive: true }, lv2Params: { shieldActive: true, splashActive: true }, color: '#C9A66B' },
-  S2: { id: 'S2', name: t('gene.S2.name'), en: t('gene.S2.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S2.desc'), bioDesc: t('gene.S2.bio'), baseParams: { attackBonus: 1.0, glucoseThreshold: 0.35 }, lv2Params: { attackBonus: 1.3, glucoseThreshold: 0.5 }, color: '#C9A66B' },
-  S3: { id: 'S3', name: t('gene.S3.name'), en: t('gene.S3.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S3.desc'), bioDesc: t('gene.S3.bio'), baseParams: { atpOverflow: true, fermentStack: true }, lv2Params: { atpOverflow: true, fermentStack: true }, color: '#C9A66B' },
-  S4: { id: 'S4', name: t('gene.S4.name'), en: t('gene.S4.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S4.desc'), bioDesc: t('gene.S4.bio'), baseParams: { fermentBoost: 1.0, resourceBonus: 0.4 }, lv2Params: { fermentBoost: 1.2, resourceBonus: 0.6 }, color: '#C9A66B' },
-  S5: { id: 'S5', name: t('gene.S5.name'), en: t('gene.S5.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S5.desc'), bioDesc: t('gene.S5.bio'), baseParams: { allLevelBonus: 1, newGeneStartLevel: 2, allDamageBonus: 0.15 }, lv2Params: { allLevelBonus: 2, newGeneStartLevel: 3, allDamageBonus: 0.25 }, color: '#C9A66B' },
+  S1: { id: 'S1', name: t('gene.S1.name'), en: t('gene.S1.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S1.desc'), bioDesc: t('gene.S1.bio'), baseParams: { shieldActive: true, splashActive: true }, lv2Params: { shieldActive: true, splashActive: true }, color: '#C9A66B', buffHint: '✨ 大招期间获得护盾（免疫1次干扰）+ 孢子范围扩散效果' },
+  S2: { id: 'S2', name: t('gene.S2.name'), en: t('gene.S2.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S2.desc'), bioDesc: t('gene.S2.bio'), baseParams: { attackBonus: 1.0, glucoseThreshold: 0.35 }, lv2Params: { attackBonus: 1.3, glucoseThreshold: 0.5 }, color: '#C9A66B', buffHint: '✨ 基础攻击力永久翻倍（×2.0/×2.3），前期成长速度大幅提升' },
+  S3: { id: 'S3', name: t('gene.S3.name'), en: t('gene.S3.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S3.desc'), bioDesc: t('gene.S3.bio'), baseParams: { atpOverflow: true, fermentStack: true }, lv2Params: { atpOverflow: true, fermentStack: true }, color: '#C9A66B', buffHint: '✨ GTP可溢出储存不浪费，大招支持叠加连续释放' },
+  S4: { id: 'S4', name: t('gene.S4.name'), en: t('gene.S4.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S4.desc'), bioDesc: t('gene.S4.bio'), baseParams: { fermentBoost: 1.0, resourceBonus: 0.4 }, lv2Params: { fermentBoost: 1.2, resourceBonus: 0.6 }, color: '#C9A66B', buffHint: '✨ 大招倍率+100%，所有资源类基因效果额外+40%~60%' },
+  S5: { id: 'S5', name: t('gene.S5.name'), en: t('gene.S5.name_en'), slot: 'special', rarity: 'legendary', desc: t('gene.S5.desc'), bioDesc: t('gene.S5.bio'), baseParams: { allLevelBonus: 1, newGeneStartLevel: 2, allDamageBonus: 0.15 }, lv2Params: { allLevelBonus: 2, newGeneStartLevel: 3, allDamageBonus: 0.25 }, color: '#C9A66B', buffHint: '✨ 全基因等级+1~2，新基因起始等级更高，全局伤害+15%~25%' },
 };
 
 
@@ -771,24 +772,37 @@ var GENE_ITEM_LINKS = {
   C4: { item: 'rapid', name: t('item.link.C4.name'), desc: t('item.link.C4.desc'), apply: (ctx) => { ctx.moveSpeedBonus = 0.2; ctx.pushChance = 0.1; } },
 };
 
+// v496: 返回当前激活的基因列表（不再依赖道具，直接读 GeneRegistry）
+// 保留供 UI 显示和教程提示使用。返回结构兼容旧消费点（含 item 字段，值为 'gene'）。
+var _activeGeneLinksCache = null;
+var _activeGeneLinksVer = -1;
 function getActiveGeneLinks() {
+  const _ver = (typeof GENE_CTX_VERSION !== 'undefined') ? GENE_CTX_VERSION : 0;
+  if (_activeGeneLinksCache && _activeGeneLinksVer === _ver) return _activeGeneLinksCache; // P0 perf: 基因激活状态不变时复用
   const links = [];
-  const itemCounts = {
-    rapid: rapidCount, damage: damageCount, multi: multiCount,
-    bomb: 1,
-    chain: chainCount, shield_crowd: (crowdShield > 0 ? 1 : 0),
-    freeze: (freezeTimer > 0 ? 1 : 0), cluster: (clusterTimer > 0 ? 1 : 0),
-  };
-  for (const [geneId, link] of Object.entries(GENE_ITEM_LINKS)) {
-    if (GeneRegistry.isActive(geneId) && (itemCounts[link.item] || 0) >= 1) {
-      links.push({ geneId, ...link });
+  const allIds = Object.keys(GENE_CONFIG);
+  for (const id of allIds) {
+    if (GeneRegistry.isActive(id)) {
+      const gene = GENE_CONFIG[id];
+      // 兼容旧接口：每条 link 含 geneId/name/desc/item（item 固定为 'gene' 表示无道具依赖）
+      links.push({ geneId: id, name: gene.name, desc: gene.desc, item: 'gene' });
     }
   }
+  _activeGeneLinksCache = links;
+  _activeGeneLinksVer = _ver;
   return links;
 }
 
 // 基因-道具联动上下文：聚合所有激活的联动效果
+// v496: 基因效果上下文 —— 去除道具联动（GENE_ITEM_LINKS 已废弃），改为直接读取基因激活状态 + config 参数值。
+// 每个基因激活后即生效，不再依赖任何道具装备。所有 25 处消费点接口不变。
+var _geneLinkCtxCache = null;
+var _geneLinkCtxVer = -1;
+var _geneLinkCtxMul = null;
 function getGeneLinkContext() {
+  const _ver = (typeof GENE_CTX_VERSION !== 'undefined') ? GENE_CTX_VERSION : 0;
+  const _mul = (typeof stageRewardMods !== 'undefined' && stageRewardMods) ? stageRewardMods.geneLinkMul : 1;
+  if (_geneLinkCtxCache && _geneLinkCtxVer === _ver && _geneLinkCtxMul === _mul) return _geneLinkCtxCache; // P0 perf: 热路径复用，消除每命中 ~50 字段对象分配
   const ctx = {
     splitBonus: 0, ignoreResistBonus: 0, pierceBonus: 0,
     explosionRangeBonus: 0, chainDamageBonus: 0,
@@ -807,38 +821,100 @@ function getGeneLinkContext() {
     critBonus: 0, knockbackBonus: 0,
     moveSpeedBonus: 0, pushChance: 0,
     hasA1: false, hasA2: false, hasA3: false, hasA4: false,
-    hasA5: false, hasA6: false, hasD1: false, hasD2: false,
-    hasD3: false, hasD4: false, hasD5: false, hasS1: false,
-    hasS2: false, hasS3: false, hasS4: false, hasS5: false,
+    hasA5: false, hasA6: false, hasA7: false, hasD1: false,
+    hasD2: false, hasD3: false, hasD4: false, hasD5: false,
+    hasS1: false, hasS2: false, hasS3: false, hasS4: false, hasS5: false,
     hasU1: false, hasU2: false, hasU3: false, hasU4: false,
     hasH1: false, hasH2: false, hasH3: false, hasH4: false,
     hasC1: false, hasC2: false, hasC3: false, hasC4: false,
   };
-  const links = getActiveGeneLinks();
-  for (const link of links) {
-    const flagKey = 'has' + link.geneId;
-    if (ctx[flagKey] !== undefined) ctx[flagKey] = true;
-    link.apply(ctx);
+
+  // 辅助函数：读取基因参数（按等级）
+  function gp(id) {
+    if (!GeneRegistry.isActive(id)) return null;
+    const lv = GeneRegistry.getLevel(id);
+    return GENE_CONFIG[id][lv === 2 ? 'lv2Params' : 'baseParams'];
   }
-  // v463.BOSS-REWORK: S2/S5 攻击/全伤乘区直接读基因 config 等级。
-  // 修复此前 gl.attackBonus 仅拿到道具联动的 0.2、未接 config 基值（0.6/0.8→1.0/1.3）；
-  // gl.allDamageBonus 同样以 config 为准（0.15/0.25），不再依赖 damage 道具是否拾取。
-  if (GeneRegistry.isActive('S2')) {
-    const lv = GeneRegistry.getLevel('S2');
-    const p = GENE_CONFIG.S2[lv === 2 ? 'lv2Params' : 'baseParams'];
-    if (p && p.attackBonus) ctx.attackBonus = p.attackBonus;
-  }
-  if (GeneRegistry.isActive('S5')) {
-    const lv = GeneRegistry.getLevel('S5');
-    const p = GENE_CONFIG.S5[lv === 2 ? 'lv2Params' : 'baseParams'];
-    if (p && p.allDamageBonus) ctx.allDamageBonus = p.allDamageBonus;
-  }
+
+  // ===== 攻击基因 =====
+  // A1 分裂弹
+  const a1 = gp('A1'); if (a1) { ctx.hasA1 = true; ctx.splitBonus = a1.splitDamage; }
+  // A2 膜融合穿透
+  const a2 = gp('A2'); if (a2) { ctx.hasA2 = true; ctx.ignoreResistBonus = a2.ignoreResist; ctx.pierceBonus = a2.pierceCount; }
+  // A3 爆炸连锁
+  const a3 = gp('A3'); if (a3) { ctx.hasA3 = true; ctx.explosionRangeBonus = a3.explosionRange / 80; ctx.chainDamageBonus = a3.explosionDamage; }
+  // A4 智能追踪
+  const a4 = gp('A4'); if (a4) { ctx.hasA4 = true; ctx.trackRangeBonus = a4.trackRange / 200; ctx.lockSpeedBonus = a4.trackAngle / 8; }
+  // A5 毒素累积
+  const a5 = gp('A5'); if (a5) { ctx.hasA5 = true; ctx.toxinOnBomb = a5.toxinMaxStack; }
+  // A6 多重锁定
+  const a6 = gp('A6'); if (a6) { ctx.hasA6 = true; ctx.sideSporeBonus = a6.extraSpores; }
+  // A7 甲流亲和（被动增益，不直接产出 combat 数值）
+  const a7 = gp('A7'); if (a7) { ctx.hasA7 = true; }
+
+  // ===== 防御基因 =====
+  // D1 伤害减免
+  const d1 = gp('D1'); if (d1) { ctx.hasD1 = true; ctx.shieldResistBonus = d1.damageReduce; }
+  // D2 载量衰减
+  const d2 = gp('D2'); if (d2) { ctx.hasD2 = true; ctx.decayMultiplier = d2.decayBoost; ctx.freezeDurationBonus = d2.decayBoost * 0.15; }
+  // D3 碰撞/穿透减伤
+  const d3 = gp('D3'); if (d3) { ctx.hasD3 = true; ctx.shieldCleanse = d3.collisionReduce * 0.15; }
+  // D4 移速/减速抗性
+  const d4 = gp('D4'); if (d4) { ctx.hasD4 = true; ctx.speedBonus = d4.speedBoost; ctx.dodgeBonus = d4.slowResist * 0.15; }
+  // D5 周期净化
+  const d5 = gp('D5'); if (d5) { ctx.hasD5 = true; ctx.bombCleanse = d5.clearPercent; }
+
+  // ===== 特殊基因 =====
+  // S1 护盾+溅射
+  const s1 = gp('S1'); if (s1) { ctx.hasS1 = true; ctx.ethanolChain = !!s1.splashActive; }
+  // S2 代谢攻击
+  const s2 = gp('S2'); if (s2) { ctx.hasS2 = true; ctx.attackBonus = s2.attackBonus; }
+  // S3 ATP 溢出
+  const s3 = gp('S3'); if (s3) { ctx.hasS3 = true; ctx.multiPenaltyReduction = s3.atpOverflow ? 0.5 : 0; }
+  // S4 发酵加速
+  const s4 = gp('S4'); if (s4) { ctx.hasS4 = true; ctx.fermentFireRateBonus = s4.fermentBoost * 0.3; }
+  // S5 全基因强化
+  const s5 = gp('S5'); if (s5) { ctx.hasS5 = true; ctx.allDamageBonus = s5.allDamageBonus; }
+
+  // ===== 通用基因 =====
+  // U1 连发
+  const u1 = gp('U1'); if (u1) { ctx.hasU1 = true; ctx.rapidExtra = u1.triggerBonus > 0.35 ? 1 : 0; }
+  // U2 ATP 回复
+  const u2 = gp('U2'); if (u2) { ctx.hasU2 = true; ctx.atpRegenOnFreeze = u2.atpRegen * 0.5; }
+  // U3 葡萄糖效率
+  const u3 = gp('U3'); if (u3) { ctx.hasU3 = true; ctx.bombGlucoseMult = 1 + u3.glucoseEffect; }
+  // U4 发酵延长
+  const u4 = gp('U4'); if (u4) { ctx.hasU4 = true; ctx.shieldDurationBonus = u4.fermentDuration * 0.5; }
+
+  // ===== 续航基因 =====
+  // H1 链式净化
+  const h1 = gp('H1'); if (h1) { ctx.hasH1 = true; ctx.chainCleanse = h1.clearAmount * 250; }
+  // H2 护盾破碎无敌
+  const h2 = gp('H2'); if (h2) { ctx.hasH2 = true; ctx.shieldBreakInvincible = h2.maxResist * 75; }
+  // H3 守护者留存
+  const h3 = gp('H3'); if (h3) { ctx.hasH3 = true; ctx.globalSlow = h3.perGuardianBuff; }
+  // H4 能量屏障
+  const h4 = gp('H4'); if (h4) { ctx.hasH4 = true; ctx.shieldExtra = h4.barrierHp; }
+
+  // ===== 控场基因 =====
+  // C1 冰冻
+  const c1 = gp('C1'); if (c1) { ctx.hasC1 = true; ctx.freezeChanceBonus = c1.freezeChance; }
+  // C2 融合阻滞
+  const c2 = gp('C2'); if (c2) { ctx.hasC2 = true; ctx.chainSlow = c2.fusionWeaken > 0.8; }
+  // C3 黏附
+  const c3 = gp('C3'); if (c3) { ctx.hasC3 = true; ctx.critBonus = c3.adhereChance * 0.25; ctx.knockbackBonus = c3.adhereDuration * 0.003; }
+  // C4 冲刺
+  const c4 = gp('C4'); if (c4) { ctx.hasC4 = true; ctx.moveSpeedBonus = c4.dashDistance * 0.002; ctx.pushChance = c4.accuracyBuff * 0.2; }
+
   // B4: 阶段奖励 协同表达 — 基因联动增益整体 ×geneLinkMul（默认 1，无影响）
   if (stageRewardMods.geneLinkMul !== 1) {
     for (const k in ctx) {
       if (typeof ctx[k] === 'number') ctx[k] *= stageRewardMods.geneLinkMul;
     }
   }
+  ctx._mul = _mul;
+  _geneLinkCtxCache = ctx;
+  _geneLinkCtxVer = _ver;
   return ctx;
 }
 

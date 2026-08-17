@@ -90,6 +90,21 @@ function triggerFermentation() {
   AudioEngine.playFerment();
 }
 
+// P0 perf: 玩家主体渐变缓存（本地坐标，translate 复用；仅在精灵回退时构建）
+var _playerBodyGradCache = null;
+var _playerBodyGradW = -1, _playerBodyGradH = -1;
+function _getPlayerBodyGrad(w, h) {
+  if (_playerBodyGradCache && _playerBodyGradW === w && _playerBodyGradH === h) return _playerBodyGradCache;
+  const g = ctx.createRadialGradient(-w * 0.1, -h * 0.1, w * 0.05, 0, 0, w * 0.45);
+  g.addColorStop(0, '#FFFEF5');
+  g.addColorStop(0.5, '#E8C97A');
+  g.addColorStop(1, '#C9A66B');
+  _playerBodyGradCache = g;
+  _playerBodyGradW = w;
+  _playerBodyGradH = h;
+  return g;
+}
+
 function drawPlayer() {
   if (player.invincible && Math.floor(gameTime / 6) % 2 === 0) {
     ctx.globalAlpha = 0.3;
@@ -137,14 +152,15 @@ function drawPlayer() {
     // fall back to geometric ellipse only when sprite fails to load.
     drawPixelEntity(ctx, spriteKey, cx, cy, player.w, player.h, () => {
       // 主体 — 酵母细胞椭圆 (healing warm cream)
-      const bodyGrad = ctx.createRadialGradient(cx - player.w * 0.1, cy - player.h * 0.1, player.w * 0.05, cx, cy, player.w * 0.45);
-      bodyGrad.addColorStop(0, '#FFFEF5');
-      bodyGrad.addColorStop(0.5, '#E8C97A');
-      bodyGrad.addColorStop(1, '#C9A66B');
+      // P0 perf: 玩家主体渐变按 (w, h) 缓存为本地坐标，translate(cx,cy) 复用（仅在精灵回退时构建）
+      const bodyGrad = _getPlayerBodyGrad(player.w, player.h);
+      ctx.save();
+      ctx.translate(cx, cy);
       ctx.fillStyle = bodyGrad;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, player.w / 2.5, player.h / 2.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, player.w / 2.5, player.h / 2.2, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
 
       // 内层高光
       ctx.fillStyle = 'rgba(255,248,225,0.7)';
@@ -522,6 +538,11 @@ function completeWaveCore() {
 
 // ENG-NARR-001R: 抽离波次完成检查，Boss 死亡时可同帧触发，避免浏览器帧调度导致下一帧检查丢失。
 function checkWaveComplete() {
+  // v501: 间歇(喘息)阶段是「上一波刚清、下一波尚未开场」的合法等待窗口，
+  // 此时残余病毒可能已被清空(waveVirusRemaining 波动到 0 且 aliveCount===0)，
+  // 若在此误触发结算会直接把 Boss 波(W5/10/15)跳过、永远不生成 Boss。
+  // 故间歇期间一律不结算，交给我们自己的 breather→resolveIntermission 单源开波。
+  if (typeof breatherPhase !== 'undefined' && breatherPhase) return;
   const aliveCount = countAlive(viruses);
   // 非 Boss 波（含精英波 Mini-Boss 已清）才走自动结算；Boss 战由击杀触发
   if (boss || bossSecondary || miniBoss) return;
@@ -1625,18 +1646,9 @@ function drawViruses() {
         ctx.fillText(_pill, cx, _py + _ph / 2);
         ctx.restore();
       }
-      // assist 开启：病毒附近浮「需 X 受体」金色提示（§6.2，硬核档默认关）
-      if (typeof assistEnabled !== 'undefined' && assistEnabled && typeof t === 'function') {
-        const _def = (typeof RECEPTOR_DEFS !== 'undefined') && RECEPTOR_DEFS.find(d => d.id === _recId);
-        const _label = t('ui.receptor.headNeed').replace('{short}', _def ? _def.short : '');
-        ctx.save();
-        ctx.font = `${Math.round(15 * UI_SCALE)}px ${TYPO.fontFamily}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'top';
-        ctx.fillStyle = COL.gold;
-        ctx.fillText(_label, cx, _tagY - _ringR - Math.round(6 * UI_SCALE));
-        ctx.restore();
-      }
+      // v496: 移除 assist "需X受体" 文字提示 —— 包膜颜色已足够传达受体信息，文字造成 clutter
+      // 原代码：assistEnabled 时在病毒头顶绘制金色"需 X 受体"标签（§6.2）
+      // 现在完全依赖病毒本体包膜颜色 + 受体面板提示，不再绘制额外文字
     }
   }
 }

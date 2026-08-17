@@ -306,11 +306,16 @@ function isTutorialEnabled() {
   return typeof difficulty === 'undefined' || difficulty !== 'hard';
 }
 
+var _diffMulCache = null;
+var _diffMulKey = '';
 function getDifficultyMultipliers() {
+  const _key = (typeof difficulty !== 'undefined' ? difficulty : '') + '|' + (typeof waveNumber === 'number' ? waveNumber : -1);
+  if (_diffMulCache && _diffMulKey === _key) return _diffMulCache; // P0 perf: 难度+波次不变时复用，消除碰撞热路径每命中对象分配
+  let result;
   // iGEM Layout Strategy: 三种难度拉大区分度，easy降低50%压力，hard增加50%挑战
   switch (difficulty) {
     case 'easy':
-      return {
+      result = {
         hp: 0.45,           // baby: -55%           // 病毒血量-40%（§6.2）
         speed: 0.6,         // baby: -40%         // 病毒速度降低30%
         interval: 2.2,      // baby: spawn interval +120%      // 生成间隔延长70%（§6.2）
@@ -324,6 +329,7 @@ function getDifficultyMultipliers() {
         invincibleFrameMod: 2.0, // baby: i-frames +100% // 受击无敌时间+50%（§6.2，A6 新增）
         rewardCount: 4,         // 阶段奖励选项数（§6.2，A7 新增）
       };
+      break;
     case 'hard': {
       // 硬核 Boss severity 随波次渐进（balance-optimization-plan.md §1.4-A）：
       // 首 Boss 不拉满、W20 维持满 severity，硬核纯度不损、后期曲线不变。
@@ -336,24 +342,25 @@ function getDifficultyMultipliers() {
         else if (waveNumber <= 15) { _bsCount = 1.3; _bsInterval = 0.66; }
         else { _bsCount = 1.5; _bsInterval = 0.55; }
       }
-      return {
-        hp: 2.5,            // hard: +90% (extreme)            // 病毒血量+60%（§6.2，红线 cap ≤1.6）
-        speed: 2.0,         // hard: +70% (v484方案B: +50%→+70%)        // 病毒速度+35%（§6.2）
+      result = {
+        hp: 1.8,            // hard: +90% (extreme)            // 病毒血量+60%（§6.2，红线 cap ≤1.6）
+        speed: 1.3,         // hard: +70% (v484方案B: +50%→+70%)        // 病毒速度+35%（§6.2）
         interval: 0.33,     // hard: spawn interval -55%     // 生成间隔缩短45%（§6.2）
         bossSporeCount: _bsCount, // Boss弹幕数量：W5 1.15 / W10 1.30 / W15 1.50 / W20 1.60（§1.4-A 渐进）
         bossAttackInterval: _bsInterval, // Boss攻击间隔：W5 0.85 / W10 0.78 / W15 0.70 / W20 0.65（§1.4-A 渐进）
         bossSporeSpeed: 1.25,    // hard: +25% (v484方案B: +50%→+25%)    // Boss孢子速度+30%（§6.2）
         atpGain: 0.40,      // hard: ATP -25%       // ATP获取-20%
         viralLoadMult: 1.2, // hard: virus viral-load +20% (v484方案B: +60%→+20%)
-        mismatchMul: 0.02,  // hard: 错误抗体仅 12% 伤害（严苛，逼切受体）
+        mismatchMul: 0.05,  // hard: 错误抗体仅 12% 伤害（严苛，逼切受体）
         viralLoadCapMod: 1.0,   // hard: signal cap 0% (v484方案B: -25%→0%)   // 信号上限-10%（§6.2，A6 新增）
         invincibleFrameMod: 0.50, // hard: i-frames -15% (v484方案B: -40%→-15%) // 受击无敌时间-20%（§6.2，A6 新增）
         rewardCount: 3,         // 阶段奖励选项数（§6.2，A7 新增）
       };
+      break;
     }
     default:
-      return {
-        hp: 1,
+      result = {
+        hp: 1.2,
         speed: 1,
         interval: 1,
         bossSporeCount: 1,
@@ -367,6 +374,9 @@ function getDifficultyMultipliers() {
         rewardCount: 4,
       };
   }
+  _diffMulCache = result;
+  _diffMulKey = _key;
+  return result;
 }
 
 
@@ -880,6 +890,23 @@ var assistEnabled = true;      // 新家族 assist 高亮（硬核档默认关�
 // 子弹 vs 病毒（纯检测阶段，副作用通过 emitEvent 推入事件队列）
 
 function handleBulletVirus() {
+  // P0 perf: 溅射 AoE 空间哈希 —— 每步仅在开启 splash 时建一次病毒网格，避免 spores×viruses×viruses 三重循环
+  let _splashGrid = null;
+  let _splashCell = 0;
+  if (stageRewardMods.splash) {
+    _splashCell = Math.max(1, Math.round(95 * ENTITY_SCALE));
+    _splashGrid = new Map();
+    for (let k = 0; k < viruses.length; k++) {
+      const vv = viruses[k];
+      if (!vv.alive) continue;
+      const gx = Math.floor((vv.x + vv.w / 2) / _splashCell);
+      const gy = Math.floor((vv.y + vv.h / 2) / _splashCell);
+      const gkey = gx + '|' + gy;
+      let arr = _splashGrid.get(gkey);
+      if (!arr) { arr = []; _splashGrid.set(gkey, arr); }
+      arr.push(k);
+    }
+  }
   // 衣壳残影吸收孢子
   sporesPool.forEach((b, j) => {
     if (!b.alive) return;
@@ -990,17 +1017,29 @@ function handleBulletVirus() {
         emitEvent(hitEvent);
 
         // B4: 阶段奖励 广谱中和 — 孢子命中溅射 AoE（对附近病毒造成 40% 伤害；不级联）
-        if (stageRewardMods.splash) {
-          const splashRadius = Math.round(95 * ENTITY_SCALE);
+        if (stageRewardMods.splash && _splashGrid) {
+          const splashRadius = _splashCell;
           const splashDmg = damage * 0.4;
-          for (let k = 0; k < viruses.length; k++) {
-            const v2 = viruses[k];
-            if (!v2.alive || v2 === v) continue;
-            const dx = (v2.x + v2.w / 2) - (v.x + v.w / 2);
-            const dy = (v2.y + v2.h / 2) - (v.y + v.h / 2);
-            if (dx * dx + dy * dy <= splashRadius * splashRadius) {
-              v2.hp -= splashDmg;
-              emitEvent({ type: 'sporeHit', source: b, target: v2, damage: splashDmg });
+          const ccx = v.x + v.w / 2;
+          const ccy = v.y + v.h / 2;
+          const cgx = Math.floor(ccx / splashRadius);
+          const cgy = Math.floor(ccy / splashRadius);
+          const r2 = splashRadius * splashRadius;
+          for (let ox = -1; ox <= 1; ox++) {
+            for (let oy = -1; oy <= 1; oy++) {
+              const arr = _splashGrid.get((cgx + ox) + '|' + (cgy + oy));
+              if (!arr) continue;
+              for (let a = 0; a < arr.length; a++) {
+                const k = arr[a];
+                const v2 = viruses[k];
+                if (!v2.alive || v2 === v) continue;
+                const dx = (v2.x + v2.w / 2) - ccx;
+                const dy = (v2.y + v2.h / 2) - ccy;
+                if (dx * dx + dy * dy <= r2) {
+                  v2.hp -= splashDmg;
+                  emitEvent({ type: 'sporeHit', source: b, target: v2, damage: splashDmg });
+                }
+              }
             }
           }
           spawnHitGlow(v.x + v.w / 2, v.y + v.h / 2, fermentTimer > 0, true, v.type);
@@ -1283,12 +1322,18 @@ function hitBossWithSpores(bossRef, isPrimary) {
           bossPhase = false;
           boss = null; // v479: 立即置空 —— 杜绝 checkWaveComplete 早退 + 解除对暂停态下 updateBoss 安全网的依赖
           geneFlashAlpha = 0;
-          geneOptions = rollGenePool(bossRef.type, waveNumber);
-          geneSelectionActive = true;
-          isPaused = true;
-          // v482: W20 也统一走 pendingBossWaveAdvance。选完基因后 selectGene → forceCompleteWave
-          // → W20 自动装配最终奖励并进入结局，不再弹无意义的第 4 次阶段奖励面板。
-          pendingBossWaveAdvance = true;
+          if (waveNumber === 20) {
+            // v494: W20 终末 Boss 击杀后不弹基因选择（已结局无意义），直接走 forceCompleteWave
+            // → W20 自动装配最终奖励(autoApplyFinalStageReward) + startEnding 进入结局。
+            pendingBossWaveAdvance = true;
+            forceCompleteWave();
+          } else {
+            geneOptions = rollGenePool(bossRef.type, waveNumber);
+            geneSelectionActive = true;
+            isPaused = true;
+            // W5/10/15 正常走 pendingBossWaveAdvance。选完基因后 selectGene → forceCompleteWave
+            pendingBossWaveAdvance = true;
+          }
         }
         // E1 修复（eng-lead, Task E1.2）：移除冗余死亡调用点。胜利判定已由
         // updateBossCommon 死亡安全网（boss.js:850）统一驱动，避免双发。
@@ -2228,6 +2273,7 @@ function computeGeneCardLayout() {
   const lineH = 28;
   const summaryH = 26;
   const summaryGap = 10;
+  const buffHintH = 40;     // v497: 通俗化buff提示区高度（含背景条+间距）
   const upgradeH = 24;
   const synergyH = 22;
   const synergyGap = 10;
@@ -2238,9 +2284,10 @@ function computeGeneCardLayout() {
   const computeBodyH = (gene, descLines, summary, hints, isUpgrade) => {
     const descH = Math.min(descLines.length, 4) * lineH;
     const sumH = summary ? summaryH + summaryGap : 0;
+    const bh = gene.buffHint ? buffHintH : 0;   // v497: buffHint 区域高度
     const upH = isUpgrade ? upgradeH + summaryGap : 0;
     const synH = hints.length > 0 ? synergyH + synergyGap : 0;
-    return headerH + iconBlockH + nameH + enH + descGap + descH + sumH + upH + synH + footerPad + ctaH;
+    return headerH + iconBlockH + nameH + enH + descGap + descH + sumH + bh + upH + synH + footerPad + ctaH;
   };
 
   const cards = [];
@@ -2395,6 +2442,33 @@ function renderGeneSelection() {
       const sText = summary.length > summaryMaxChars ? summary.slice(0, summaryMaxChars - 2) + '…' : summary;
       ctx.fillText('▸ ' + sText, x + w / 2, cursorY);
       cursorY += lineH / 2;
+    }
+
+    // === v497: 通俗化 buff 提示（玩家友好描述，说明具体强化了哪些方面） ===
+    if (gene.buffHint) {
+      cursorY += summaryGap + 2;
+      // 浅色高亮背景条
+      const hintW = w - padX * 2 - 8;
+      const hintX = x + padX + 4;
+      const hintH = Math.round(32 * UI_SCALE);
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.beginPath();
+      ctx.roundRect(hintX, cursorY - hintH + 4, hintW, hintH, 6);
+      ctx.fill();
+      // buffHint 文字（稍大字号，醒目颜色）
+      ctx.fillStyle = 'rgba(255,245,220,0.92)';
+      ctx.font = `${TYPO.size.body()}px ${TYPO.fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // 自动换行（最多2行）
+      const maxHintW = hintW - 16;
+      const hintLines = wrapText(ctx, gene.buffHint, maxHintW);
+      const hintLineH = TYPO.size.body() + 4;
+      const hintStartY = cursorY - hintH / 2 + 2 - ((hintLines.length - 1) * hintLineH) / 2;
+      for (let li = 0; li < Math.min(hintLines.length, 2); li++) {
+        ctx.fillText(hintLines[li], x + w / 2, hintStartY + li * hintLineH);
+      }
+      cursorY += hintH + 2;
     }
 
     // === 升级指示 ===

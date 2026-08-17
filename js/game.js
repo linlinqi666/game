@@ -247,6 +247,7 @@ function renderStartScreen() {
   // 处理点击（命中检测统一走 hitTestReg，rect 与绘制共用 UI_BUTTONS，消除坐标双写）
   if (mouseClicked) {
     if (hitTestReg(mouseX, mouseY, 'btn-start')) {
+      if (typeof echoIntroShown !== 'undefined') echoIntroShown = false; // 每局重开都重播 ECHO 开场对话
       initGame();
       AudioEngine.ensureContext();
       if (gameState !== 'dialogue') setGameState('playing');
@@ -445,6 +446,68 @@ function getCachedHudBarGrads() {
   return _hudBarGrads;
 }
 
+// v494→v496: Boss 名字+血条+威胁读数，独立函数，在 render 中 Boss 图层之后调用
+// 确保大型 Boss（如 W20 IAV 椭球体）不会覆盖 HUD 文字与血条。
+// v496: 加粗血条(22*UI_SCALE) + 加深暗底 + HP数字用对比色，确保在任意 Boss 背景上可见
+function drawBossBar() {
+  if (!(bossPhase && boss && boss.alive)) return;
+  const hudH = LAYOUT.topHudH;
+  const bossBarW = Math.round(320 * UI_SCALE);
+  const bossBarH = Math.round(22 * UI_SCALE);  // v496: 14→22，更易见
+  const bossBarX = W / 2 - bossBarW / 2;
+  const bossBarY = hudH + Math.round(38 * UI_SCALE);
+
+  const bossNames = { H1N1: t('system.boss.H1N1'), H3N2: t('system.boss.H3N2'), H5N1: t('system.boss.H5N1'), H1N2: t('system.boss.H1N2'), H5N6: t('system.boss.H5N6'), H7N9: t('system.boss.H7N9'), IAV: '甲流病毒·终末株' };
+  let bossName = boss.displayName || bossNames[boss.type] || boss.type;
+  if (bossName.length > 10) {
+    bossName = bossName.replace('HA抗原风暴', 'HA风暴');
+  }
+  ctx.save();
+  // v496: 加深加高暗底衬（80px 高），确保名字+血条+百分比+威胁读数全部可读
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, hudH, W, Math.round(80 * UI_SCALE));
+  // Boss 名字（加大字号）
+  ctx.fillStyle = COL.danger;
+  ctx.font = `bold ${Math.round(TYPO.size.h3() * 1.1)}px ${TYPO.fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(bossName, W / 2, hudH + Math.round(18 * UI_SCALE));
+
+  // 血条（加粗 + 外描边增强可见性）
+  ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+  ctx.lineWidth = Math.max(2, Math.round(2 * UI_SCALE));
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.beginPath();
+  ctx.roundRect(bossBarX, bossBarY, bossBarW, bossBarH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  const hpRatio = Math.max(0, boss.hp / boss.maxHp);
+  ctx.fillStyle = getCachedHudBarGrads().boss; // v501: _hbg 仅存在于 drawHUD 局部作用域，此处改用缓存获取，修复 Boss 血条每帧 _hbg is not defined 报错
+  ctx.beginPath();
+  ctx.roundRect(bossBarX + 2, bossBarY + 2, (bossBarW - 4) * hpRatio, bossBarH - 4, 6);
+  ctx.fill();
+
+  // HP 百分比（白色粗体 + 文字阴影）
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
+  ctx.shadowBlur = Math.round(4 * UI_SCALE);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `bold ${Math.round(TYPO.size.small() * 1.15)}px ${TYPO.fontFamily}`;
+  ctx.fillText(`${Math.ceil(hpRatio * 100)}%`, W / 2, bossBarY + bossBarH + Math.round(18 * UI_SCALE));
+  ctx.restore();
+
+  // v477: Boss 威胁读数
+  if (typeof bossThreat !== 'undefined') {
+    ctx.fillStyle = COL.textDim;
+    ctx.font = `${TYPO.size.small()}px ${TYPO.fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(`Boss威胁：孢子 ${bossThreat.count} · 载量 ${bossThreat.damage}`, W / 2, bossBarY + bossBarH + Math.round(38 * UI_SCALE));
+  }
+  ctx.restore();
+}
+
 function drawHUD() {
   // v489 B2.5：开发期 Boss 状态调试文本（默认关；SHOW_DEBUG_BOSS_HUD=true 时显示 boss 类型/y/hp/无敌/退场状态）
   if (typeof SHOW_DEBUG_BOSS_HUD !== 'undefined' && SHOW_DEBUG_BOSS_HUD) {
@@ -496,8 +559,8 @@ function drawHUD() {
   const sLabel = TYPO.size.hudLabel();  // 标签 16
   const sVal = TYPO.size.statValue();   // ATK 值 20
 
-  // 时间（v463.ENG: 改用缩放后的 worldTime，使计时器随 10x 速同步加快）
-  const seconds = Math.floor(worldTime / 60);
+  // 时间（v494: 统一用 gameTime 真实帧数，不受 gameSpeed 缩放影响）
+  const seconds = Math.floor(gameTime / 60);
   const minutes = Math.floor(seconds / 60);
   const sec = seconds % 60;
   const timeStr = `${minutes}:${sec.toString().padStart(2, '0')}`;
@@ -603,51 +666,7 @@ function drawHUD() {
     ctx.fillText(t('ui.hud.combo') + maxCombo, atpBarX + atpBarW, 210);
   }
 
-  // Boss 血条（Boss 存活时显示在 HUD 下方）
-  if (bossPhase && boss && boss.alive) {
-    const bossBarW = Math.round(280 * UI_SCALE);
-    const bossBarH = UISpec.hud.bossBarH();
-    const bossBarX = W / 2 - bossBarW / 2;
-    const bossBarY = hudH + Math.round(34 * UI_SCALE);
-
-    const bossNames = { H1N1: t('system.boss.H1N1'), H3N2: t('system.boss.H3N2'), H5N1: t('system.boss.H5N1'), H1N2: t('system.boss.H1N2'), H5N6: t('system.boss.H5N6'), H7N9: t('system.boss.H7N9'), IAV: '甲流病毒·终末株' };
-    let bossName = boss.displayName || bossNames[boss.type] || boss.type;
-    // v460: 名称超过10字符时缩短为 "HA风暴·HxNx" 格式
-    if (bossName.length > 10) {
-      bossName = bossName.replace('HA抗原风暴', 'HA风暴');
-    }
-    ctx.fillStyle = COL.danger;
-    ctx.font = `bold ${TYPO.size.h3()}px ${TYPO.fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(bossName, W / 2, hudH + Math.round(16 * UI_SCALE));
-
-    // 血条（无描影）
-    hudShadowOff();
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.beginPath();
-    ctx.roundRect(bossBarX, bossBarY, bossBarW, bossBarH, 6);
-    ctx.fill();
-
-    const hpRatio = Math.max(0, boss.hp / boss.maxHp);
-    ctx.fillStyle = _hbg.boss;
-    ctx.beginPath();
-    ctx.roundRect(bossBarX, bossBarY, bossBarW * hpRatio, bossBarH, 6);
-    ctx.fill();
-
-    hudShadowOn();
-    ctx.fillStyle = '#fff';
-    ctx.font = `bold ${TYPO.size.small()}px ${TYPO.fontFamily}`;
-    ctx.fillText(`${Math.ceil(hpRatio * 100)}%`, W / 2, bossBarY + bossBarH + 16);
-
-    // v477: Boss 威胁读数（同一时刻孢子总体载量：数量 + 伤害）
-    if (typeof bossThreat !== 'undefined') {
-      ctx.fillStyle = COL.textDim;
-      ctx.font = `${TYPO.size.small()}px ${TYPO.fontFamily}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(`Boss威胁：孢子 ${bossThreat.count} · 载量 ${bossThreat.damage}`, W / 2, bossBarY + bossBarH + Math.round(34 * UI_SCALE));
-    }
-  }
+  // v494: Boss 名字+血条+威胁读数 移到 drawBossBar()（render 中在 Boss 图层之后调用，确保不被大型 Boss 覆盖）
   // 复位描影，避免泄漏到暂停按钮 / buff 横带
   hudShadowOff();
 
@@ -1066,6 +1085,9 @@ function initGame() {
   if (typeof phaseTransitionShown !== 'undefined') phaseTransitionShown = {};
   if (typeof narrativeFlags !== 'undefined') narrativeFlags = {};
   if (typeof narrativeShown !== 'undefined') narrativeShown = {};
+  // 注：ECHO 开场标志 echoIntroShown 不在 initGame 内重置——开发者「从指定波次开始」
+  // (devJumpToWave) 依赖临时置 true 来抑制开场对话；其重置改在各「新游戏」入口
+  // （开始按钮 / 重试 / 再来一局）进行，见下方对应调用点。
   // R2 核心动词（recognize-combine-report）：每局重置激活受体 / 结合统计 / assist 状态
   if (typeof activeReceptor !== 'undefined') activeReceptor = 'R_HA';
   // v2 §8.1：每局重置受体解锁状态为 Phase A 默认（ENV/PIC 锁到 W11）
@@ -1078,9 +1100,10 @@ function initGame() {
   if (typeof seenFamilies !== 'undefined') seenFamilies = {};
   if (typeof suggestedReceptor !== 'undefined') suggestedReceptor = null;
   if (typeof assistEnabled !== 'undefined') assistEnabled = (typeof difficulty !== 'undefined' && difficulty !== 'hard');
-  // ENG-NARR-001: ECHO 开场引路（仅从开始界面进入时触发；forced initGame 不触发，避免阻碍无尽/QA 复位）
-  // v491: 困难模式完全跳过 EchoYeast 对话（无任何指引）；easy/normal 保留对话作为教学入口
-  if (typeof echoIntroShown !== 'undefined' && !echoIntroShown && gameState === 'start' && difficulty !== 'hard') {
+  // ENG-NARR-001: ECHO 开场引路（从开始界面 / 失败重试 / 通关再来一局 进入时触发；
+  // 开发者「从指定波次开始」devJumpToWave 会在调用前临时置 echoIntroShown=true 抑制，不受影响）。
+  // v491: 困难模式完全跳过 EchoYeast 对话（无任何指引）；easy/normal 保留对话作为教学入口，且每局都重播。
+  if (typeof echoIntroShown !== 'undefined' && !echoIntroShown && (gameState === 'start' || gameState === 'gameover' || gameState === 'ending') && difficulty !== 'hard') {
     setGameState('dialogue');
     startDialogue('echo_intro_p1');
   }
@@ -1094,7 +1117,10 @@ function update() {
 
   // v466: Boss 战后卡死兜底 —— 若当前是 Boss 波（5/10/15/20）且主/次级 Boss 均已死亡，
   // 但 wave 仍未推进，强制完成本波。这是第三重保险（Boss 死亡处理 / updateViruses 分支 / update 顶层）。
-  if (waveNumber % 5 === 0 && !boss && !bossSecondary && !(waveVirusRemaining > 0 && !bossPhase) && !geneSelectionActive && !pendingBossWaveAdvance) {
+  // v501: 修正「Boss 波被安全网误跳」——预-Boss 喘息阶段(waveVirusRemaining 波动到 0 时)
+  // 安全网会在 Boss 尚未生成前误触 forceCompleteWave 直接推进到下一波，导致 W5/10/15 的 Boss 战整段消失。
+  // 喘息阶段是合法的「等待 Boss 入场」窗口，必须排除：!breatherPhase。
+  if (waveNumber % 5 === 0 && !boss && !bossSecondary && !breatherPhase && !(waveVirusRemaining > 0 && !bossPhase) && !geneSelectionActive && !pendingBossWaveAdvance) {
     forceCompleteWave();
     if (gameState !== 'playing') return;
   }
@@ -1153,7 +1179,7 @@ function update() {
     // 基因-道具联动：全局
     const glUpdate = getGeneLinkContext();
     // D2 rework (B6): 衰减基础值由 D2 的 decayRate 状态驱动（onApply/onRemove 设置 0.10/0.14，默认 0.05）
-    const baseDecay = GeneRegistry.getStat('decayRate') || 0.05;
+    const baseDecay = GeneRegistry.getStat('decayRate') || 0.002;
     const decayRate = baseDecay * glUpdate.decayMultiplier * stageRewardMods.vlDecayMul;
     viralLoad = Math.max(0, viralLoad - decayRate);
     // B4: 阶段奖励 自适应修复 — 每秒微量回复病毒载量缓冲
@@ -1588,6 +1614,8 @@ function render() {
   if (bossSecondary && (bossSecondary.alive || bossSecondary._deathAnim > 0)) drawBossSecondary();
   if ((boss && (boss.alive || boss._deathAnim > 0)) || (bossSecondary && (bossSecondary.alive || bossSecondary._deathAnim > 0))) drawBossSpores();
   ctx.restore();
+  // v494: Boss 名字+血条 在 Boss 图层之上绘制（大型 Boss 不会覆盖 HUD 文字）
+  drawBossBar();
   // pace-boss-ending v1.1 §3.2：Boss/Mini 招式名预警已由 drawHUD 顶部居中绘制（line 471-476），无需额外调用
   // v450: 波次间喘息画面（覆盖在HUD之上）
   renderBreatherScreen();
@@ -1850,12 +1878,12 @@ function renderGameOver() {
     displayScore = Math.min(glucose, displayScore + Math.max(1, Math.ceil(glucose / 48)));
   }
 
-  // v493: 统一用 gameTime 计算真实耗时
+  // v494: gameOver 画面时间用 gameTime（每真实秒+1，轻微增长可接受）
   const seconds = Math.floor(gameTime / 60);
   const minutes = Math.floor(seconds / 60);
   const sec = Math.min(59, seconds % 60);  // 钳制防溢出
   const timeStr = `${minutes}${t('ui.time.min')}${sec}${t('ui.time.sec')}`;
-  const isNewRecord = (typeof bestTime !== 'undefined') && (worldTime >= bestTime && bestTime > 0);
+  const isNewRecord = (typeof bestTime !== 'undefined') && (gameTime >= bestTime && bestTime > 0);
 
   // 选择最多击杀的病毒类型
   let topType = 'influenza';
@@ -2063,6 +2091,7 @@ function renderGameOver() {
 
   if (mouseClicked) {
     if (hitTestReg(mouseX, mouseY, 'btn-result-retry')) {
+      if (typeof echoIntroShown !== 'undefined') echoIntroShown = false; // 失败后重试也重播 ECHO 开场对话
       initGame();
       AudioEngine.ensureContext();
       if (gameState !== 'dialogue') setGameState('playing');
@@ -2085,7 +2114,7 @@ function renderVictory() {
   if (displayScore < glucose) {
     displayScore = Math.min(glucose, displayScore + Math.max(1, Math.ceil(glucose / 48)));
   }
-  // v493: 统一用 gameTime 计算真实耗时
+  // v494: victory 画面时间用 gameTime（轻微增长可接受，非最终结算）
   const seconds = Math.floor(gameTime / 60);
   const minutes = Math.floor(seconds / 60);
   const sec = Math.min(59, seconds % 60);  // 钳制防溢出
@@ -2334,9 +2363,9 @@ function renderEnding() {
   if (displayScore < glucose) {
     displayScore = Math.min(glucose, displayScore + Math.max(1, Math.ceil(glucose / 48)));
   }
-  // v493: 实验耗时统一用 gameTime（真实帧数）计算，不受 gameSpeed 缩放影响
-  // worldTime 会随 10x 速膨胀导致显示失真（如 78分99秒）
-  const finalSeconds = Math.floor(gameTime / 60);
+  // v494: 实验耗时用 endingStartFrame（进入 ending 时定格的 gameTime 快照）
+  // 绝不用 live gameTime（ending 状态下 advanceClock 仍在递增 gameTime，会导致时间继续走）
+  const finalSeconds = Math.floor(endingStartFrame / 60);
   const finalMinutes = Math.floor(finalSeconds / 60);
   const finalSec = Math.min(59, finalSeconds % 60);  // 钳制防溢出
   const timeStr = `${finalMinutes}${t('ui.time.min')}${finalSec}${t('ui.time.sec')}`;
@@ -2480,6 +2509,7 @@ function renderEnding() {
       if (mouseY >= actualBtnY && mouseY <= actualBtnY + btnH) {
         if (mouseX >= endingReplayBtn.x && mouseX <= endingReplayBtn.x + endingReplayBtn.w) {
           AudioEngine.stopBGM(); // §4.3：重玩须停 BGM，避免振荡器泄漏
+          if (typeof echoIntroShown !== 'undefined') echoIntroShown = false; // 通关后「再来一局」也重播 ECHO 开场对话
           initGame();
           AudioEngine.ensureContext();
           if (gameState !== 'dialogue') setGameState('playing');

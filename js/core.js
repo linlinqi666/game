@@ -168,6 +168,8 @@ class Effect {
   remove(ctx) { this.config.onRemove && this.config.onRemove(ctx); }
 }
 
+var GENE_CTX_VERSION = 0; // P0 perf: 基因联动上下文缓存失效版本号（apply/remove/clear 时自增）
+
 var GeneRegistry = {
   _genes: new Map(),
   _synergies: new Map(),
@@ -198,6 +200,7 @@ var GeneRegistry = {
       geneAcquireCount[geneId] = (geneAcquireCount[geneId] || 0) + 1;
       if (gene.effect) gene.effect.apply(gameCtx);
       if (!this._activeList.includes(geneId)) this._activeList.push(geneId);
+      GENE_CTX_VERSION++; // P0 perf: 基因激活 → 联动上下文缓存失效
     }
   },
 
@@ -207,6 +210,7 @@ var GeneRegistry = {
       if (gene.effect) gene.effect.remove(gameCtx);
       gene.active = false;
       this._activeList = this._activeList.filter(id => id !== geneId);
+      GENE_CTX_VERSION++; // P0 perf: 基因移除 → 联动上下文缓存失效
     }
   },
 
@@ -230,6 +234,7 @@ var GeneRegistry = {
     this._synergies.clear();
     this._timers = {};   // 暗坑1修复：clear()必须完整重置timers和stats
     this._stats = {};
+    GENE_CTX_VERSION++; // P0 perf: 重开 → 联动上下文缓存失效
   },
 
   register(geneId, effectConfig) {
