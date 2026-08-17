@@ -1850,11 +1850,12 @@ function renderGameOver() {
     displayScore = Math.min(glucose, displayScore + Math.max(1, Math.ceil(glucose / 48)));
   }
 
-  const seconds = Math.floor(worldTime / 60);
+  // v493: 统一用 gameTime 计算真实耗时
+  const seconds = Math.floor(gameTime / 60);
   const minutes = Math.floor(seconds / 60);
-  const sec = seconds % 60;
+  const sec = Math.min(59, seconds % 60);  // 钳制防溢出
   const timeStr = `${minutes}${t('ui.time.min')}${sec}${t('ui.time.sec')}`;
-  const isNewRecord = worldTime >= bestTime && bestTime > 0;
+  const isNewRecord = (typeof bestTime !== 'undefined') && (worldTime >= bestTime && bestTime > 0);
 
   // 选择最多击杀的病毒类型
   let topType = 'influenza';
@@ -2084,9 +2085,10 @@ function renderVictory() {
   if (displayScore < glucose) {
     displayScore = Math.min(glucose, displayScore + Math.max(1, Math.ceil(glucose / 48)));
   }
-  const seconds = Math.floor(worldTime / 60);
+  // v493: 统一用 gameTime 计算真实耗时
+  const seconds = Math.floor(gameTime / 60);
   const minutes = Math.floor(seconds / 60);
-  const sec = seconds % 60;
+  const sec = Math.min(59, seconds % 60);  // 钳制防溢出
   const timeStr = `${minutes}${t('ui.time.min')}${sec}${t('ui.time.sec')}`;
 
   // === 第一层：主导分数（视觉锚点）===
@@ -2332,10 +2334,11 @@ function renderEnding() {
   if (displayScore < glucose) {
     displayScore = Math.min(glucose, displayScore + Math.max(1, Math.ceil(glucose / 48)));
   }
-  // v482: 实验耗时在最终敌人死亡/进入 ending 时定格为 endingStartTime，不再增长
-  const finalSeconds = Math.floor(endingStartTime / 60);
+  // v493: 实验耗时统一用 gameTime（真实帧数）计算，不受 gameSpeed 缩放影响
+  // worldTime 会随 10x 速膨胀导致显示失真（如 78分99秒）
+  const finalSeconds = Math.floor(gameTime / 60);
   const finalMinutes = Math.floor(finalSeconds / 60);
-  const finalSec = finalSeconds % 60;
+  const finalSec = Math.min(59, finalSeconds % 60);  // 钳制防溢出
   const timeStr = `${finalMinutes}${t('ui.time.min')}${finalSec}${t('ui.time.sec')}`;
 
   // === 第一层：主导分数（视觉锚点）===
@@ -2419,13 +2422,13 @@ function renderEnding() {
   // cast：逐段显示前 showCount 条（每段 1 条）；project/result：显示全部 6 条（含项目一句话）
   const showCount = (phase === 'cast') ? (curSeg + 1) : 6;
 
-  // v491: 最终 Boss 挑战提示（在总结面板顶部醒目显示）
-  const bossPrepHint = '⚔️ 做好挑战最终 Boss 的准备！';
+  // v493: 最终胜利提示（击败终末 Boss 后的结算文案，区别于 W19→W20 前的引导对话）
+  const victoryHint = '🎉 恭喜！甲流病毒·终末株已被成功中和！';
 
   // 总结面板（全宽暗卡底，直接跟在分隔线下方）
   const panelX = Math.round(40 * UI_SCALE);
   const panelW = W - panelX * 2;
-  const panelY = sepY + Math.round(20 * UI_SCALE * 1.12);  // v491: 紧跟分隔线（不再有立绘占位）
+  const panelY = sepY + Math.round(20 * UI_SCALE * 1.12);
   const panelPad = Math.round(20 * UI_SCALE);
   const bodyX = panelX + panelPad;
   const bodyMaxW = panelW - panelPad * 2;
@@ -2435,10 +2438,10 @@ function renderEnding() {
   ctx.font = `${bodySize}px ${TYPO.fontFamily}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  // 先按可见条数预算换行（含 Boss 挑战提示行），确定面板高度后绘底卡，再绘正文
+  // 先按可见条数预算换行（含胜利提示行），确定面板高度后绘底卡，再绘正文
   const visibleLines = [];
-  // v491: 首行添加最终 Boss 挑战提示
-  visibleLines.push(bossPrepHint);
+  // v493: 首行添加最终胜利提示
+  visibleLines.push(victoryHint);
   for (let i = 0; i < showCount && i < endingLines.length; i++) {
     const wl = wrapText(ctx, endingLines[i], bodyMaxW);
     for (const ln of wl) visibleLines.push(ln);
@@ -2446,8 +2449,8 @@ function renderEnding() {
   const panelH = visibleLines.length * bodyLH + Math.round(40 * UI_SCALE);
   drawNarrPanel(panelX, panelY, panelW, panelH);
   let bodyY = panelY + Math.round(20 * UI_SCALE);
-  // v491: 挑战提示用强调色
-  ctx.fillStyle = '#FFB74D';  // 橙色警示/激励
+  // v493: 胜利提示用庆祝色
+  ctx.fillStyle = '#7CFC9B';  // 绿色胜利
   ctx.font = `bold ${bodySize}px ${TYPO.fontFamily}`;
   ctx.fillText(visibleLines[0], bodyX, bodyY);
   bodyY += bodyLH;

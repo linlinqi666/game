@@ -975,14 +975,17 @@ function tryVictory() {
   }
 }
 
-// v487: 终末型甲流·巨型弧缘渲染（仅露顶弧，宽占屏幕100%，突显庞大）
+// v487→v493: 终末型甲流·巨型弧缘渲染（重做：顶部对齐，可见高度~250px，弧形饱满不压扁）
 function drawBossIAV() {
   if (!boss || !(boss.alive || boss._deathAnim > 0)) return; // v489 B2.4：退场演出期仍绘制
-  const apexY = boss.y;                 // 弧顶 y（随入场下降）
-  const band = boss.h;                  // 可见弧带厚度（逻辑高度）
-  const R = Math.round(2800 * 1.5);     // v491: 1.5x 放大（原 2800→4200），更宏伟
+  // v493: Boss 固定在屏幕顶部，apexY=0（贴合顶边），可见弧高 ~250px
+  const apexY = 0;                     // 弧顶贴合屏幕顶部
+  const band = 250;                    // 可见弧带高度（用户要求 200-300px，取中值）
   const cx = W / 2;
-  const cyCenter = apexY - R;           // v491: 圆心在上方 → 可见弧为下凹（直线边贴合顶部 HUD）
+  // v493: 用合理的 R 使弧形饱满——宽 1080×高 250 的圆弧段
+  // 圆弧段公式：R = (W² + 4H²) / (8H)，代入 W=1080 H=250 → R≈708
+  const R = Math.round(((W * W) + (4 * band * band)) / (8 * band));
+  const cyCenter = apexY - R;           // 圆心在屏幕上方 → 可见部分为下凹弧（凸向玩家）
   const tAnim = gameTime * 0.02;
   const hpPct = Math.max(0, boss.hp / boss.maxHp);
   const enr = !!boss._enraged;

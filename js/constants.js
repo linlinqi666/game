@@ -951,6 +951,17 @@ var STRINGS = {
           "f4": {
             "text": "门开着，继续吧——我陪你。"
           }
+        },
+        "pre_boss_final": {
+          "p1": {
+            "text": "检测管线四阶段全部就绪——基因合成、载体构建、蛋白表达、功能检测，全部达成验收标准。"
+          },
+          "p2": {
+            "text": "现在，最终考验来了：甲流病毒·终末株（IAV）——它集结了所有家族的变异特征，是我们 PAGER-Yeast 面对的最强敌手。击败它，实验才算真正完成。你，准备好了吗？",
+            "choices": [
+              "我已经做好准备了！！"
+            ]
+          }
         }
       }
     },
@@ -2228,6 +2239,17 @@ var STRINGS = {
           },
           "f4": {
             "text": "The gate is open, let's continue — I'm with you."
+          }
+        },
+        "pre_boss_final": {
+          "p1": {
+            "text": "All four pipeline phases are complete — gene synthesis, vector construction, protein expression, functional assay: all acceptance criteria met."
+          },
+          "p2": {
+            "text": "Now, the final trial: Influenza A Terminal Strain (IAV) — it combines mutation traits from every family, the strongest enemy your PAGER-Yeast will ever face. Defeat it, and the experiment is truly complete. Are you ready?",
+            "choices": [
+              "I'm ready!!"
+            ]
           }
         }
       }

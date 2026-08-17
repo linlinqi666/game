@@ -337,6 +337,29 @@ var NARRATIVE_DATA = {
       },
       onComplete: { setFlags: ['phase_intro_5'], unlockPhase: 5, markShown: 'phase_intro_5', trigger: 'start' },
     },
+
+    // ---- (g) W20 最终 Boss 前引路（EchoYeast 引导进入终末战）----
+    pre_boss_final: {
+      id: 'pre_boss_final',
+      kind: 'pre_boss',
+      trigger: { type: 'pre_boss', wave: 20 },
+      entry: 'p1',
+      nodes: {
+        p1: {
+          speaker: 'echoyeast', expression: 'thinking',
+          text: t('dialogue.dialogues.pre_boss_final.p1.text'),
+          next: 'p2',
+        },
+        p2: {
+          speaker: 'echoyeast', expression: 'curious',
+          text: t('dialogue.dialogues.pre_boss_final.p2.text'),
+          choices: [
+            { text: t('dialogue.dialogues.pre_boss_final.p2.choices.0'), next: 'END' },
+          ],
+        },
+      },
+      onComplete: { trigger: 'start_boss' },
+    },
   },
 };
 
@@ -394,13 +417,20 @@ function decideIntermission(nextWave) {
   intermissionKind = null;
 
   // v487: W20 最终 Boss 已实装为「甲流病毒·终末株」(IAV)，走常规 Boss 波流程（resolveIntermission 内 spawnBoss）。
-  // 终结演出在 Boss 击杀后由 tryVictory → autoApplyFinalStageReward + startEnding 触发，无需在此提前收尾。
+  // v493: W20 前插入 EchoYeast 引导对话（pre_boss_final），由玩家确认后才进 Boss 战；硬核模式跳过。
 
   // R2: Wave 4 首现新家族 → 受体配对教学（仅一次，硬暂停）
   // v491: 困难模式跳过所有 EchoYeast 对话
   if (nextWave === 4 && !narrativeShown['receptor_tip'] && isTutorialEnabled() && difficulty !== 'hard') {
     intermissionKind = 'dialogue';
     startDialogue('tutorial_receptor');
+    return;
+  }
+
+  // v493: W20 最终 Boss 前 → EchoYeast 引导对话（非硬核模式）
+  if (nextWave === 20 && difficulty !== 'hard') {
+    intermissionKind = 'dialogue';
+    startDialogue('pre_boss_final');
     return;
   }
 
@@ -525,7 +555,7 @@ function finishDialogue() {
     }
     if (oc.markShown) narrativeShown[oc.markShown] = true;
     if (oc.unlockPhase) phaseTransitionShown[oc.unlockPhase] = true; // R3 防阶段过渡重复
-    // trigger 衔接：'start'→直接开波 / 其它 id→链另一对话
+    // trigger 衔接：'start'→直接开波 / 'start_boss'→进 Boss 战 / 其它 id→链另一对话
     // ECHO 开场特例：全局 ECHO_INTRO_TRIGGER 可覆盖 onComplete.trigger
     var trigger = oc.trigger;
     if (currentDialogueId === 'echo_intro_p1') trigger = ECHO_INTRO_TRIGGER;
@@ -538,6 +568,9 @@ function finishDialogue() {
       } else {
         resolveIntermission();
       }
+    } else if (trigger === 'start_boss') {
+      // v493: W20 前 Boss 引导对话结束 → 直接开波（resolveIntermission 内 spawnBoss）
+      resolveIntermission();
     } else if (trigger) {
       startDialogue(trigger);
     } else {
