@@ -1661,30 +1661,15 @@ function render() {
       const _pulse = 0.82 + 0.18 * Math.sin(gameTime * 0.18);
       const edgeAlpha = Math.min(0.5, (_vlRatio - 0.8) / 0.2 * 0.5) * _pulse;
       const edgeWidth = Math.round(48 * UI_SCALE);
-      // Top edge
-      const edgeGradTop = ctx.createLinearGradient(0, 0, 0, edgeWidth);
-      edgeGradTop.addColorStop(0, `rgba(229, 57, 53, ${edgeAlpha})`);
-      edgeGradTop.addColorStop(1, 'rgba(229, 57, 53, 0)');
-      ctx.fillStyle = edgeGradTop;
-      ctx.fillRect(0, 0, W, edgeWidth);
-      // Bottom edge
-      const edgeGradBottom = ctx.createLinearGradient(0, H - edgeWidth, 0, H);
-      edgeGradBottom.addColorStop(0, 'rgba(229, 57, 53, 0)');
-      edgeGradBottom.addColorStop(1, `rgba(229, 57, 53, ${edgeAlpha})`);
-      ctx.fillStyle = edgeGradBottom;
-      ctx.fillRect(0, H - edgeWidth, W, edgeWidth);
-      // Left edge
-      const edgeGradLeft = ctx.createLinearGradient(0, 0, edgeWidth, 0);
-      edgeGradLeft.addColorStop(0, `rgba(229, 57, 53, ${edgeAlpha})`);
-      edgeGradLeft.addColorStop(1, 'rgba(229, 57, 53, 0)');
-      ctx.fillStyle = edgeGradLeft;
-      ctx.fillRect(0, 0, edgeWidth, H);
-      // Right edge
-      const edgeGradRight = ctx.createLinearGradient(W - edgeWidth, 0, W, 0);
-      edgeGradRight.addColorStop(0, 'rgba(229, 57, 53, 0)');
-      edgeGradRight.addColorStop(1, `rgba(229, 57, 53, ${edgeAlpha})`);
-      ctx.fillStyle = edgeGradRight;
-      ctx.fillRect(W - edgeWidth, 0, edgeWidth, H);
+      // P0 perf: 边缘告警渐变按 (edgeWidth, W, H) 缓存；脉动 alpha 改为 globalAlpha 调制，避免每帧 4 次 createLinearGradient
+      const eg = _getEdgeGrads(edgeWidth);
+      const _gaEdge = ctx.globalAlpha;
+      ctx.globalAlpha = edgeAlpha;
+      ctx.fillStyle = eg.top; ctx.fillRect(0, 0, W, edgeWidth);
+      ctx.fillStyle = eg.bottom; ctx.fillRect(0, H - edgeWidth, W, edgeWidth);
+      ctx.fillStyle = eg.left; ctx.fillRect(0, 0, edgeWidth, H);
+      ctx.fillStyle = eg.right; ctx.fillRect(W - edgeWidth, 0, edgeWidth, H);
+      ctx.globalAlpha = _gaEdge;
     }
   }
   renderGeneSelection();
