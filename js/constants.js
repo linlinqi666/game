@@ -3548,7 +3548,7 @@ var SMALL_ENEMY_DMG_MUL = 1.6;
 
 // P0 重构：版本号单一来源（原 v467 注释保留）。index.html 的 ?v= 与 render.js 的 SPRITE_VERSION
 // 均由此派生，彻底消除"代码 v489 / 资源 v488"脱节（见 REFACTOR_PLAN §4.3）。
-var BUILD_VERSION = '492';
+var BUILD_VERSION = '493'; // v493: W20前EchoYeast引导对话 + 修复耗时计算(用gameTime) + IAV Boss重做(顶部对齐250px高)
 var GAME_VERSION = 'v' + BUILD_VERSION;
 
 // v470: 调试开关 — 仅当页面 URL 含 ?debug 时为真（如 index.html?debug）。

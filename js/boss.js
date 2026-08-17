@@ -64,7 +64,7 @@ function createBossEntity(type) {
   else if (type === 'H5N1') { w = Math.round(150 * ENTITY_SCALE); h = Math.round(150 * ENTITY_SCALE); }
   else if (type === 'H1N2') { w = Math.round(130 * ENTITY_SCALE); h = Math.round(130 * ENTITY_SCALE); }
   else if (type === 'H5N6') { w = Math.round(150 * ENTITY_SCALE); h = Math.round(150 * ENTITY_SCALE); }
-  else if (type === 'IAV') { w = Math.round(W); h = Math.round(120 * ENTITY_SCALE); } // v487: 巨型弧缘（逻辑宽=全屏，作为顶弧 Hitbox）
+  else if (type === 'IAV') { w = Math.round(W); h = 250; } // v493: 巨型弧缘（全屏宽 × 250px 高，固定顶部）
   else { w = Math.round(135 * ENTITY_SCALE); h = Math.round(135 * ENTITY_SCALE); } // H7N9
 
   const b = {
@@ -117,10 +117,10 @@ function createBossEntity(type) {
     b._enraged = false;
     b._sporeSpeedMul = 1.0;
     b._name = '甲流病毒·终末株';
-    b.targetY = LAYOUT.topHudH + 130; // v489 B2.1：原 +70 落入 0~320 HUD 遮挡带，造成「见不到 Boss」；统一为 topHudH+130
+    b.targetY = 0;   // v493: 固定在屏幕顶部（drawBossIAV 以 apexY=0 绘制）
     b.y = -b.h;
     b.speedX = 0;
-    b.speedY = 3.0 * diff.speed;
+    b.speedY = 2.0 * diff.speed;  // v493: 稍慢入场，更庄重
   }
   // v450: Multi-move attack system with combo chains
   b._moves = [];
@@ -996,9 +996,9 @@ function drawBossIAV() {
   // —— 身体：顶弧帽（裁剪到可见弧带） ——
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, apexY - 40, W, band + 60);
+  ctx.rect(0, apexY - 10, W, band + 20);  // v493: 紧贴顶部，高度~250px
   ctx.clip();
-  const grad = ctx.createLinearGradient(0, apexY - 20, 0, apexY + band);
+  const grad = ctx.createLinearGradient(0, apexY, 0, apexY + band);
   if (enr) {
     grad.addColorStop(0, '#F8BBD0');
     grad.addColorStop(0.4, '#C2185B');
@@ -1042,8 +1042,8 @@ function drawBossIAV() {
     const dx = x - cx;
     const inside = R * R - dx * dx;
     if (inside <= 0) continue;
-    const yEdge = cyCenter + Math.sqrt(inside);   // v491: 圆心在上方 → 取下半圆
-    if (yEdge < apexY - 40 || yEdge > apexY + band + 30) continue;
+    const yEdge = cyCenter + Math.sqrt(inside);   // v493: 圆心在上方 → 取下半圆（弧凸向玩家）
+    if (yEdge < apexY || yEdge > apexY + band + 10) continue;  // v493: 限制在可见弧带内
     const wob = Math.sin(tAnim * 2 + x * 0.05) * 3;
     const spikeR = Math.max(3, Math.round((5 + Math.sin(x * 0.13) * 1.5) * ENTITY_SCALE));
     ctx.strokeStyle = enr ? '#F48FB1' : '#CE93D8';
@@ -1070,7 +1070,7 @@ function drawBossIAV() {
     ctx.globalAlpha = flash;
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
-    ctx.rect(0, apexY - 40, W, band + 60);
+    ctx.rect(0, apexY - 10, W, band + 20);  // v493: 同裁剪区域
     ctx.fill();
     ctx.restore();
   }

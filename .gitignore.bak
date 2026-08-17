@@ -1,0 +1,42 @@
+# ============================================================
+# 酵母卫士 / Yeast Defender — .gitignore
+# 仅跟踪游戏实际引用与工程化所需文件，忽略文档/归档/旧脚本/生成物。
+# 游戏运行入口：index.html → js/*.js + fonts/ + sprites/
+# 工程化（P0/P2 引入）：package.json / tsconfig.json / vite.config.ts /
+#   vitest.config.ts / .eslintrc.cjs / src/
+# ============================================================
+
+# ---- 工具记忆（.workbuddy）：默认忽略，强制保留指定笔记 ----
+.workbuddy/**
+!.workbuddy/
+!.workbuddy/memory/
+!.workbuddy/memory/2026-08-02.md
+
+# ---- 运行时未被引用的文件夹（文档/归档/旧构建/配置）----
+archive/          # 旧版本代码，不参与游戏运行
+config/           # config/*.json 运行时不被加载（仅构建期 / 微信小游戏配置）
+design/           # 设计文档（md/svg）
+diagrams/         # 图示与图表脚本
+docs/             # 项目文档
+production/       # 生产备注文档（md）
+scripts/          # 构建/校验 .cjs 工具（不被游戏加载；新构建走 Vite）
+tests/            # 仅测试计划 md，非运行时
+tools/            # 未接入游戏的独立工具脚本
+node_modules/     # npm install 产物
+dist/             # vite build 产物
+
+# ---- 构建生成的单文件（非 index.html 引用）----
+index.min.html    # scripts/build.js 生成的内联版本，可重新生成
+
+# ---- 未被游戏引用的根目录零散文件 ----
+bug-log.md
+CHANGELOG.md
+SKILL.md
+GAME-MANUAL.md
+err.txt
+verify_syntax_out.txt
+*.log
+
+# ---- 系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
